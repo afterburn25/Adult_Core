@@ -303,7 +303,8 @@ final class LivePageEditor
             .'<p>PNG, WebP or JPEG; maximum 5 MB and 4096 px. Metadata-free, non-explicit decorative artwork only.</p>'
             .'<label><input type="checkbox" name="public_use_confirm" value="1"> I confirm this is non-explicit, rights-cleared imagery suitable for the public website. Otherwise keep it private for preview.</label>'
             .'<button type="submit">Upload image</button><p data-live-upload-status role="status" aria-live="polite"></p></form>'
-            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Manage Design Images in Studio</a></div>';
+            .'<a class="live-editor-workspace-link" href="/admin/design#design-image-upload">Manage Design Images in Studio</a>'
+            .'<a class="live-editor-workspace-link" href="/admin/design/image-recovery" target="_blank" rel="noopener noreferrer">Image recovery (opens in a new tab)</a></div>';
         $imagesPanel='<section role="tabpanel" id="live-editor-panel-images" aria-labelledby="live-editor-tab-images" data-live-workspace-panel="images" hidden><h3>Images</h3>'
             .$assetPicker.'<p>Select an image here before adding an image, gallery, or carousel component.</p>'.$images.'</section>';
         $themesPanel='<section role="tabpanel" id="live-editor-panel-themes" aria-labelledby="live-editor-tab-themes" data-live-workspace-panel="themes" hidden><h3>Theme artwork</h3>'
@@ -317,11 +318,13 @@ final class LivePageEditor
             .'<a class="live-editor-workspace-card" href="/admin/packages#professional-themes"><strong>Professional Themes</strong><span>Open installed theme previews and activation.</span></a></section>';
         $templatesPanel='<section role="tabpanel" id="live-editor-panel-templates" aria-labelledby="live-editor-tab-templates" data-live-workspace-panel="templates" hidden><h3>Templates</h3>'
             .self::libraryForms($layout,$workspace,$csrf,'template')
-            .'<p>Apply validated starter layouts or manage the private site design bundle.</p><a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Page layouts</strong><span>Open starter sections and structural components.</span></a>'
-            .'<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle</a></section>';
+            .self::siteBundleForms($workspace,$csrf)
+            .(($workspace['layout_region']??null)===null?self::pageStarterLayouts():'')
+            .'<a class="live-editor-workspace-card" href="'.Layout::escape($studioUrl).'"><strong>Visual page builder</strong></a></section>';
         $stylesPanel='<section role="tabpanel" id="live-editor-panel-styles" aria-labelledby="live-editor-tab-styles" data-live-workspace-panel="styles" hidden><h3>Global styles</h3>'
             .'<p>Site-wide colors, typography, navigation, header, and footer remain explicitly global.</p>'
             .self::globalStyleForms($workspace,$csrf)
+            .self::brandStyleForm($workspace,$csrf)
             .(($workspace['global_regions_available']??false)===true
                 ?'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=header"'.(($workspace['layout_region']??null)==='header'?' aria-current="page"':'').'><strong>Shared header</strong><span>Edit decorative content beneath the core navigation.</span></a>'
                     .'<a class="live-editor-workspace-card" href="/?edit=1&amp;layout_region=footer"'.(($workspace['layout_region']??null)==='footer'?' aria-current="page"':'').'><strong>Shared footer</strong><span>Edit decorative content above the required safety and legal links.</span></a>'
@@ -390,7 +393,7 @@ final class LivePageEditor
         $name=$isTemplate?'template':'section';
         $limit=$isTemplate?VisualPageTemplates::MAX_TEMPLATES:VisualSectionLibrary::MAX_SECTIONS;
         $html='<div class="live-editor-library" data-live-library="'.$name.'"><h4>'.($isTemplate?'Saved page templates':'Reusable sections').'</h4>'
-            .'<p>'.count($records).' of '.$limit.' slots used. Save visual changes before submitting library forms.</p>';
+            .'<p>'.count($records).' of '.$limit.' slots used. Save visual changes before changing the library.</p>';
         $start='<form class="live-editor-library-form" method="post" action="/admin/design?live=1">'
             .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'.$scope;
         $rev='<input type="hidden" name="layout_revision" value="'.$revision.'">';
@@ -409,13 +412,14 @@ final class LivePageEditor
             $id=(int)($record['id']??0);
             if ($id<1) continue;
             $label=Layout::escape((string)$record['name']);
-            $options.='<option value="'.$id.'">'.$label.'</option>';
+            $options.='<option value="'.$id.'" data-live-library-original="'.$label.'">'.$label.'</option>';
             if (!$isTemplate) {
                 $row=VisualSectionLibrary::validateSection($record['row']);
                 $json=json_encode($row,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
                 $html.='<button type="button" data-live-insert-section="'.Layout::escape($json).'">Insert '.$label.'</button>';
             }
         }
+        $management='';
         if ($options!=='') {
             $select='<label>Saved '.$name.'<select name="'.$name.'_id" required>'.$options.'</select></label>';
             if ($isTemplate) {
@@ -428,8 +432,86 @@ final class LivePageEditor
             $html.=$start.'<input type="hidden" name="design_action" value="'.$name.'_delete">'.$select
                 .'<label><input type="checkbox" name="'.($isTemplate?'confirm_template':'confirm_delete').'" value="1" required> Remove library item only.</label>'
                 .'<button type="submit">Delete '.$name.'</button></form>';
+            $management.=$start.'<input type="hidden" name="design_action" value="'.$name.'_rename">'.$select
+                .'<input type="hidden" name="'.$name.'_expected_name" data-live-library-expected-name>'
+                .'<label>New name<input name="'.$name.'_name" maxlength="80" required></label>'
+                .'<button type="submit">Rename '.$name.'</button></form>';
+            if ($isTemplate) {
+                $management.=$start.'<input type="hidden" name="design_action" value="template_export" data-live-template-export>'
+                    .$select.'<button type="submit">Download portable template</button></form>';
+            }
+        }
+        if ($isTemplate) {
+            $management.=$start.'<input type="hidden" name="design_action" value="template_import">'
+                .'<label>Template name<input name="template_name" maxlength="80" required></label>'
+                .'<label>Portable template JSON<input type="file" accept=".json,application/json" data-live-template-file required></label>'
+                .'<input type="hidden" name="template_json" data-live-template-json data-max-bytes="'.VisualLayout::MAX_BYTES.'">'
+                .'<p role="status" data-live-template-file-status></p>'
+                .'<button type="submit" disabled>Import portable template</button></form>';
+        }
+        if ($management!=='') {
+            $html.='<details><summary>Manage '.($isTemplate?'saved templates':'saved sections').'</summary>'.$management.'</details>';
         }
         return $html.'</div>';
+    }
+
+    private static function pageStarterLayouts():string
+    {
+        $options='';
+        foreach (ThemeStarterLayouts::all() as $id=>$starter) {
+            $json=json_encode($starter['layout'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+            $options.='<option value="'.Layout::escape($id).'" data-live-starter-layout="'.Layout::escape($json).'">'
+                .Layout::escape($starter['name']).'</option>';
+        }
+        return '<details data-live-page-starters><summary>Starter page layouts</summary>'
+            .'<p>Load an image-free starting point into the private canvas. Use Undo to restore the previous layout. If autosave is on, the new layout can save as a private draft.</p>'
+            .'<label>Starter layout<select data-live-starter-select><option value="">Choose a layout</option>'.$options.'</select></label>'
+            .'<label><input type="checkbox" data-live-starter-confirm> Replace the current canvas layout.</label>'
+            .'<button type="button" data-live-starter-apply disabled>Load starter layout</button></details>';
+    }
+
+    private static function siteBundleForms(array $workspace,string $csrf):string
+    {
+        $colors=$workspace['global_colors']['revision']??null;
+        $styles=$workspace['global_styles']['revision']??null;
+        if (!is_int($colors)||$colors<1||!is_int($styles)||$styles<1
+            ||($workspace['global_regions_available']??false)!==true) {
+            return '<a class="live-editor-workspace-link" href="/admin/design?site_bundle=1">Site design bundle setup</a>';
+        }
+        $scope=(string)($workspace['library_scope']??'');
+        $start='<form method="post" action="/admin/design?frontend=1&amp;live=1" class="live-editor-library-form">'
+            .'<input type="hidden" name="csrf" value="'.$csrf.'">'.$scope;
+        return '<details><summary>Portable site design bundle</summary>'
+            .'<p>Download published visual layouts, colors and typography for reuse. Local image assignments are omitted.</p>'
+            .$start.'<input type="hidden" name="design_action" value="site_bundle_export" data-live-template-export>'
+            .'<button type="submit">Download published site design</button></form>'
+            .$start.'<input type="hidden" name="design_action" value="site_bundle_import" data-live-replace-style-drafts>'
+            .'<input type="hidden" name="colors_revision" value="'.$colors.'"><input type="hidden" name="styles_revision" value="'.$styles.'">'
+            .'<label>Site design bundle JSON<input type="file" accept=".json,application/json" data-live-template-file required></label>'
+            .'<input type="hidden" name="bundle_json" data-live-template-json data-bundle data-max-bytes="'.SiteDesignBundle::MAX_BYTES.'">'
+            .'<p role="status" data-live-template-file-status></p>'
+            .'<label><input type="checkbox" name="confirm_bundle" value="1" required> Add private templates and replace the saved color and typography drafts.</label>'
+            .'<button type="submit" disabled>Import private site design</button></form></details>';
+    }
+
+    private static function brandStyleForm(array $workspace,string $csrf):string
+    {
+        $colors=$workspace['global_colors']['revision']??null;
+        $styles=$workspace['global_styles']['revision']??null;
+        if (!is_int($colors)||$colors<1||!is_int($styles)||$styles<1) return '';
+        $options='';
+        foreach (BrandStylePresets::PRESETS as $id=>$preset) {
+            $options.='<option value="'.Layout::escape($id).'">'.Layout::escape($preset['name']).'</option>';
+        }
+        $scope=(string)($workspace['library_scope']??'');
+        return '<details><summary>Brand style recipes</summary>'
+            .'<form method="post" action="/admin/design?live=1" class="live-editor-library-form">'
+            .'<input type="hidden" name="csrf" value="'.Layout::escape($csrf).'">'.$scope
+            .'<input type="hidden" name="design_action" value="brand_style_apply" data-live-replace-style-drafts>'
+            .'<input type="hidden" name="colors_revision" value="'.$colors.'"><input type="hidden" name="styles_revision" value="'.$styles.'">'
+            .'<label>Recipe<select name="brand_style_id" required><option value="">Choose a recipe</option>'.$options.'</select></label>'
+            .'<label><input type="checkbox" name="confirm_brand_style" value="1" required> Replace both saved private style drafts.</label>'
+            .'<button type="submit">Apply recipe to private drafts</button></form></details>';
     }
 
     private static function globalStyleForms(array $workspace,string $csrf):string

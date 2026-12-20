@@ -191,7 +191,9 @@
     const usageStatus = editor.querySelector('[data-live-asset-usage-status]');
     const usageLabels = {hero:'Homepage cutout',layout_drafts:'Layout drafts',layout_publications:'Published layout snapshots',
       layout_history:'Layout history',templates:'Page templates',sections:'Saved sections',theme_drafts:'Theme drafts',
-      theme_publications:'Published theme snapshots',theme_history:'Theme history'};
+      theme_publications:'Published theme snapshots',theme_history:'Theme history',
+      catalog_drafts:'Catalog drafts',catalog_publications:'Published catalogs',
+      teaser_drafts:'Teaser drafts',teaser_publications:'Published teasers'};
     let usageGeneration = 0, usageSelection = null;
     const resetUsage = id => {
       if (id === usageSelection) return;
@@ -1214,6 +1216,34 @@
     documentState.rows.push({ columns: Array.from({ length: count }, (_, index) => ({ width: Math.floor(12 / count) + (index < 12 % count ? 1 : 0), elements: [] })), gap: 16, padding: 16 });
     selected = { kind: 'row', row: documentState.rows.length - 1 }; return true;
   })));
+  const starterPanel = editor.querySelector('[data-live-page-starters]');
+  if (starterPanel) {
+    const select = starterPanel.querySelector('[data-live-starter-select]');
+    const confirm = starterPanel.querySelector('[data-live-starter-confirm]');
+    const apply = starterPanel.querySelector('[data-live-starter-apply]');
+    const syncStarter = () => { apply.disabled = !select.value || !confirm.checked; };
+    select.addEventListener('change', () => { confirm.checked = false; syncStarter(); });
+    confirm.addEventListener('change', syncStarter);
+    apply.addEventListener('click', () => {
+      if (!select.value || !confirm.checked) return;
+      if (autosaving || submitting) {
+        announce('Wait for the current save before loading a starter layout.');
+        return;
+      }
+      const option = select.selectedOptions[0];
+      let starter;
+      try { starter = JSON.parse(option.dataset.liveStarterLayout); }
+      catch (_) { announce('The starter layout is unavailable.'); return; }
+      if (starter?.version !== 1 || !Array.isArray(starter.rows) || !starter.rows.length) {
+        announce('The starter layout is unavailable.');
+        return;
+      }
+      confirm.checked = false;
+      syncStarter();
+      change(() => { documentState = starter; selected = null; }, 'Loaded '+option.textContent+' in the private canvas.');
+    });
+    syncStarter();
+  }
   editor.querySelectorAll('[data-live-insert-section]').forEach(button => button.addEventListener('click', () => {
     let row;
     try { row = JSON.parse(button.dataset.liveInsertSection); } catch (_) { announce('Saved section is unavailable.'); return; }
@@ -1294,11 +1324,57 @@
     clearTimeout(autosaveTimer); submitting = true;
   });
   editor.querySelectorAll('.live-editor-library-form').forEach(form => form.addEventListener('submit', event => {
+    if (form.querySelector('[data-live-template-export]')) return;
     if (autosaving || autoStopped || externalFormsStale || snapshot() !== savedSnapshot) {
       event.preventDefault();
       announce('Save the private layout before submitting library changes.');
     }
+    const expectedName = form.querySelector('[data-live-library-expected-name]');
+    if (expectedName) expectedName.value = form.querySelector('select')?.selectedOptions[0]?.dataset.liveLibraryOriginal ?? '';
+    const templateJson = form.querySelector('[data-live-template-json]');
+    if (templateJson && !templateJson.value) event.preventDefault();
+    if (form.querySelector('[data-live-replace-style-drafts]')) {
+      const themeSave = editor.querySelector('[data-live-theme-save]');
+      if (submitting || (themeSave && !themeSave.disabled)) {
+        event.preventDefault();
+        announce('Save or reload private layout and artwork changes before replacing the style drafts.');
+      }
+    }
   }));
+  editor.querySelectorAll('[data-live-template-file]').forEach(fileInput => {
+    const form = fileInput.form;
+    const json = form.querySelector('[data-live-template-json]');
+    const status = form.querySelector('[data-live-template-file-status]');
+    const submit = form.querySelector('button[type="submit"]');
+    const isBundle = json.hasAttribute('data-bundle');
+    const label = isBundle ? 'Site design bundle' : 'Template';
+    let fileGeneration = 0;
+    fileInput.addEventListener('change', async () => {
+      const generation = ++fileGeneration;
+      const file = fileInput.files[0];
+      submit.disabled = true;
+      json.value = '';
+      status.textContent = '';
+      if (!file) return;
+      if (file.size > Number(json.dataset.maxBytes)) {
+        status.textContent = label + ' file exceeds the size limit.';
+        return;
+      }
+      try {
+        const raw = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
+        const document = JSON.parse(raw);
+        if (!document || document.version !== 1 || !Array.isArray(isBundle ? document.layouts : document.rows)) {
+          throw Error('Invalid portable design file');
+        }
+        if (generation !== fileGeneration) return;
+        json.value = raw;
+        submit.disabled = false;
+        status.textContent = label + ' file ready to import.';
+      } catch (_) {
+        if (generation === fileGeneration) status.textContent = 'Choose a valid ' + label.toLowerCase() + ' JSON file.';
+      }
+    });
+  });
   const componentSearch = editor.querySelector('[data-live-component-search]');
   const componentClear = editor.querySelector('[data-live-component-clear]');
   const componentResults = editor.querySelector('[data-live-component-results]');
@@ -1409,9 +1485,11 @@
     announce('Earlier layout restored as a new private draft. Public content is unchanged.');
   }
   setupAssetLibrary();
-  if (result === 'template-updated' || result === 'section-updated') {
-    activateWorkspace(result === 'template-updated' ? 'templates' : 'sections');
-    announce('Private library action completed. Public content remains unchanged.');
+  if (result === 'template-updated' || result === 'section-updated' || result === 'bundle-imported') {
+    activateWorkspace(result === 'section-updated' ? 'sections' : 'templates');
+    announce(result === 'bundle-imported'
+      ? 'Site design imported to private templates and style drafts.'
+      : 'Private library action completed. Public content remains unchanged.');
     if (mobileEditor.matches) setMobilePanel('layers');
   } else if (editor.querySelector('[data-live-seo-workspace]')) {
     activateWorkspace('pages'); announce('Private page SEO draft. Save and explicitly publish metadata independently.');
@@ -1419,7 +1497,7 @@
   } else if (editor.querySelector('[data-live-navigation-workspace]')) {
     activateWorkspace('styles'); announce('Private navigation preview. Save the menu to refresh the actual header; publish separately.');
     if (mobileEditor.matches) setMobilePanel('layers');
-  } else if (['colors-updated', 'styles-updated'].includes(new URLSearchParams(location.search).get('result'))) {
+  } else if (['colors-updated', 'styles-updated', 'brand-style-applied'].includes(result)) {
     activateWorkspace('styles'); announce('Global style action completed. The editor previews saved private style drafts.');
   } else activateWorkspace('layers');
   syncToolbarHeight(); updateHistory(); render();

@@ -6,6 +6,8 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/Support/Autoload.php';
 
 use AdultCore\Database\Schema;
+use AdultCore\Design\DesignImageRetirement;
+use AdultCore\Installer\AtomicFile;
 use AdultCore\Installer\InstallService;
 use AdultCore\Licensing\LicenseManager;
 use AdultCore\Licensing\LicenseState;
@@ -24,7 +26,7 @@ if (!in_array($action, ['setup', 'setup-pro', 'cleanup', 'issue-email', 'issue-r
     'stage-gallery', 'stage-notification', 'stage-library-pagination', 'clear-library-pagination', 'replace-gallery-bytes', 'restore-gallery-bytes', 'stage-lite-hls',
     'revoke-gallery', 'draft-media-id', 'suspend-owner', 'reactivate-owner', 'seed-moderator',
     'seed-pages', 'seed-members', 'seed-content-queue', 'seed-reports', 'seed-performers',
-    'age-license-cache', 'seed-images', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
+    'age-license-cache', 'seed-images', 'seed-design-recovery', 'seed-audit', 'seed-page-history', 'seed-member-safety-audit',
     'billing-fixture-ids','billing-state','viewing-history-state','make-content-schedule-due',
     'set-design-public-ok','seed-public-membership','set-public-membership-active',
     'public-membership-state','public-teaser-state','public-catalog-state'], true)) {
@@ -270,6 +272,29 @@ if ($action === 'seed-performers') {
         $insert->execute([(int)$id,'disposable-unverified-'.(int)$id]);
     }
     echo 'Unverified private performer summaries prepared.';
+    exit;
+}
+if ($action === 'seed-design-recovery') {
+    $root = dirname(__DIR__);
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4p2gOAAMXATf6OqxSAAAAAElFTkSuQmCC', true);
+    if (!is_string($png)) throw new RuntimeException('Missing disposable Design Image bytes.');
+    $directory = $root . '/storage/design-assets';
+    if (!is_dir($directory) && !mkdir($directory, 0700, true)) {
+        throw new RuntimeException('Disposable Design Image directory unavailable.');
+    }
+    $retirement = new DesignImageRetirement($pdo, $root);
+    $insert = $pdo->prepare("INSERT INTO ac_design_assets (filename,mime,byte_size,public_ok,created_at)
+        VALUES (?,'image/png',?,0,UTC_TIMESTAMP())");
+    $images = [];
+    for ($i = 0; $i < 26; ++$i) {
+        $filename = bin2hex(random_bytes(20)) . '.png';
+        AtomicFile::write($directory . '/' . $filename, $png);
+        $insert->execute([$filename, strlen($png)]);
+        $id = (int) $pdo->lastInsertId();
+        $retirement->retire($id);
+        $images[] = ['id' => $id, 'filename' => $filename];
+    }
+    echo json_encode(['images' => $images, 'sha256' => hash('sha256', $png)], JSON_THROW_ON_ERROR);
     exit;
 }
 if ($action === 'seed-images') {
@@ -568,6 +593,7 @@ if ($action === 'stage-notification') {
     exit;
 }
 if ($action === 'cleanup') {
+$pdo->exec('DROP TABLE IF EXISTS ac_design_image_retirements');
 $pdo->exec('DROP TABLE IF EXISTS ac_page_seo');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_catalogs');
 $pdo->exec('DROP TABLE IF EXISTS ac_public_teasers');

@@ -2298,9 +2298,13 @@ try {
             const before=q('[data-live-layout-json]').value,check=q('[data-live-asset-usage-check]');
             if(!check||check.disabled)return {setup:false};
             check.click();
+            const expected=['catalog_drafts','catalog_publications','hero','layout_drafts','layout_history',
+                'layout_publications','sections','teaser_drafts','teaser_publications','templates',
+                'theme_drafts','theme_history','theme_publications'];
             return {setup:true,privateCache:response.headers.get('cache-control')?.includes('no-store'),
                 exact:response.ok&&report.asset_id===id&&typeof report.complete==='boolean'
-                    &&Object.keys(report.counts).length===9&&Object.values(report.counts).every(n=>n===0),
+                    &&Object.keys(report.counts).sort().join(',')===expected.join(',')
+                    &&expected.every(key=>report.counts[key]===0),
                 rejects:invalid.status===400&&mixed.status===400&&unknown.status===404,
                 unchanged:q('[data-live-layout-json]').value===before};
         })()`);
@@ -2421,6 +2425,39 @@ try {
         await until(async()=>{try{return await evaluate('document.querySelector("[data-live-layout-json]")?.value==='+JSON.stringify(sharedOriginal.header));}catch{return false;}},'Original shared header draft was not restored');
         await visit('/?edit=1&layout_region=footer');
         check(await evaluate('document.querySelector("[data-live-layout-json]").value==='+JSON.stringify(sharedOriginal.footer)),'Header draft save cannot change footer draft');
+        check(await evaluate('!document.querySelector("[data-live-page-starters]")'),'Full page starters are absent from shared region editors');
+        const recipeFacts=await evaluate(`(async()=>{
+            const form=(doc,action)=>doc.querySelector('form:has(input[name="design_action"][value="'+action+'"])');
+            const recipe=form(document,'brand_style_apply'),color=form(document,'global_colors_save'),style=form(document,'global_styles_save');
+            if(!recipe||!color||!style)return {setup:false};
+            const post=(target,body)=>fetch(target.action,{method:'POST',body,credentials:'same-origin'});
+            const publicCss=async()=>await (await fetch('/design.css',{cache:'no-store'})).text();
+            const before=await publicCss(), oldColor=new FormData(color), oldStyle=new FormData(style);
+            const body=new FormData(recipe);body.set('brand_style_id','midnight-teal');
+            const noConfirmation=await post(recipe,body);
+            body.set('confirm_brand_style','1');
+            body.set('layout_page','1');
+            const ambiguous=await post(recipe,body);body.delete('layout_page');
+            const response=await post(recipe,body),scope=new URL(response.url);
+            const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+            const next=form(doc,'brand_style_apply');
+            if(!next)return {setup:true,status:response.status,scope:scope.search};
+            const nextRevisions=new FormData(next),saved={};
+            for(const field of ['colors_revision','styles_revision']) saved[field]=Number(nextRevisions.get(field))===Number(body.get(field))+1;
+            const draft=form(doc,'global_colors_save')?.elements.namedItem('colors[primary]')?.value==='#6ce0d3'
+                &&form(doc,'global_styles_save')?.elements.namedItem('styles[caption][font]')?.value==='mono';
+            const stale=await post(recipe,body);
+            oldColor.set('colors_revision',nextRevisions.get('colors_revision'));
+            oldStyle.set('styles_revision',nextRevisions.get('styles_revision'));
+            const colorsRestored=(await post(color,oldColor)).ok;
+            const stylesRestored=(await post(style,oldStyle)).ok;
+            return {setup:true,confirmed:noConfirmation.status===422,ambiguous:ambiguous.status===422,stale:stale.status===422,
+                scope:response.ok&&scope.pathname==='/'&&scope.searchParams.get('layout_region')==='footer'
+                    &&scope.searchParams.get('result')==='brand-style-applied',
+                revisions:Object.values(saved).every(Boolean),draft,restored:colorsRestored&&stylesRestored,publicUnchanged:before===await publicCss()};
+        })()`);
+        check(Object.values(recipeFacts).every(value=>value===true)&&recipeFacts.draft===true,
+            'Live brand recipe updates both private drafts atomically and returns to the shared footer '+JSON.stringify(recipeFacts));
         await visit('/');
         check(await evaluate('!document.querySelector("[data-live-layout-canvas]") && !document.body.innerText.includes('+JSON.stringify(sharedMarker)+')'),'Anonymous page excludes shared private draft');
         await visit('/?edit=1');
@@ -2508,6 +2545,25 @@ try {
         await evaluate('document.querySelector(".live-editor-save").click()');
         await until(async()=>{try{return await evaluate('location.pathname==="/admin/page/preview" && new URL(location.href).searchParams.get("result")==="layout-saved" && document.readyState==="complete"');}catch{return false;}},'Private page layout did not save back to private preview');
         check(await evaluate('JSON.parse(document.querySelector("[data-live-layout-json]").value).rows.length===1'),'Private page layout reloads saved draft');
+        const starterFacts=await evaluate(`(async()=>{
+            const q=selector=>document.querySelector(selector),field=q('[data-live-layout-json]');
+            const original=field.value,scope=q('#live-editor-save [name="layout_revision"]').value;
+            const select=q('[data-live-starter-select]'),confirm=q('[data-live-starter-confirm]'),load=q('[data-live-starter-apply]');
+            if(!select||!confirm||!load)return {setup:false};
+            q('[data-live-workspace-tab="templates"]').click();q('[data-live-page-starters]').open=true;
+            select.value='noir-gold';select.dispatchEvent(new Event('change',{bubbles:true}));
+            const acknowledgement=load.disabled&&field.value===original;
+            confirm.click();load.click();
+            const changed=field.value!==original&&q('[data-live-layout-canvas]').textContent.includes('Make the first impression unmistakably yours.')&&!confirm.checked;
+            const response=await fetch(location.href,{cache:'no-store'});
+            const saved=new DOMParser().parseFromString(await response.text(),'text/html');
+            const privateDraft= response.ok&&saved.querySelector('[data-live-layout-json]')?.value===original
+                &&saved.querySelector('#live-editor-save [name="layout_revision"]')?.value===scope;
+            q('[data-live-undo]').click();
+            return {setup:true,acknowledgement,changed,privateDraft,restored:field.value===original};
+        })()`);
+        check(Object.values(starterFacts).every(value=>value===true)&&starterFacts.restored===true,
+            'Starter loads into the real private canvas, stays unsaved and is undoable '+JSON.stringify(starterFacts));
         const publicStatus=await evaluate('fetch("/p/"+'+JSON.stringify(newDraftSlug)+',{cache:"no-store"}).then(response=>response.status)');
         check(publicStatus===404,'New draft remains unavailable through ordinary public URL');
         const unsignedDraft=await evaluate(`(async()=>{
@@ -2580,6 +2636,102 @@ try {
         })()`);
         check(insertedFacts.setup&&insertedFacts.copied&&insertedFacts.blocked&&insertedFacts.restored,
             'Reusable section inserts independent private copy, blocks unsaved library actions and supports undo '+JSON.stringify(insertedFacts));
+        await visit('/admin/page/preview?id='+draftPage.id+'&edit=1&result=template-updated');
+        const management = await evaluate(`(async()=>{
+            const q=(doc,action)=>doc.querySelector('.live-editor-library-form:has([name="design_action"][value="'+action+'"])');
+            const detail=document.querySelector('[data-live-layout-json]'),original=detail?.value;
+            const currentName=${JSON.stringify(libraryFacts.name)}, renamed=currentName+' renamed', portableName=currentName+' portable';
+            const template=q(document,'template_rename'),section=q(document,'section_rename');
+            const exportForm=q(document,'template_export'),importForm=q(document,'template_import');
+            if(!template||!section||!exportForm||!importForm||!original)return {setup:false};
+            const choose=(form,name)=>{
+                const select=form?.querySelector('select');
+                if(!select)return false;
+                const option=[...select.options].find(item=>item.textContent===name);
+                if(option)select.value=option.value;
+                return !!option;
+            };
+            if(![template,section,exportForm].every(form=>choose(form,currentName)))return {setup:false};
+            const send=async form=>{
+                if(!form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))return null;
+                return fetch(form.getAttribute('action'),{method:'POST',body:new FormData(form),credentials:'same-origin'});
+            };
+            const savedScope=response=>{
+                const url=new URL(response.url);
+                return response.ok&&url.pathname==='/admin/page/preview'
+                    &&url.searchParams.get('id')===${JSON.stringify(draftPage.id)};
+            };
+            const doc=async response=>new DOMParser().parseFromString(await response.text(),'text/html');
+            template.querySelector('[name="template_name"]').value=renamed;
+            const templateResponse=await send(template);
+            const stale=await send(template);
+            section.querySelector('[name="section_name"]').value=renamed;
+            const sectionResponse=await send(section);
+            const exported=await send(exportForm);
+            if(!templateResponse||!sectionResponse||!exported)return {setup:true,formsSubmitted:false};
+            const templateDoc=await doc(templateResponse),sectionDoc=await doc(sectionResponse);
+            const portableJson=await exported.text();
+            let portable;
+            try{portable=JSON.parse(portableJson);}catch(_){return {setup:true,exported:false,exportCode:exported.status};}
+            const fileInput=importForm.querySelector('input[type="file"]'),button=importForm.querySelector('button[type="submit"]');
+            const field=importForm.querySelector('[name="template_json"]'),status=importForm.querySelector('[role="status"]');
+            const setFile=file=>{
+                const transfer=new DataTransfer();
+                transfer.items.add(file);
+                fileInput.files=transfer.files;
+                fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+            };
+            setFile(new File([new Uint8Array(Number(field.dataset.maxBytes)+1)],'too-large.json',{type:'application/json'}));
+            const oversizedDenied=button.disabled&&field.value===''&&status.textContent.includes('size limit');
+            setFile(new File([portableJson],'portable.json',{type:'application/json'}));
+            for(let i=0;i<40&&button.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
+            const ready=!button.disabled&&field.value===portableJson;
+            importForm.querySelector('[name="template_name"]').value=portableName;
+            const imported=ready?await send(importForm):null;
+            const importedDoc=imported?await doc(imported):null;
+            return {setup:true,formsSubmitted:true,
+                renamedTemplate:savedScope(templateResponse)&&choose(q(templateDoc,'template_rename'),renamed),
+                renamedSection:savedScope(sectionResponse)&&choose(q(sectionDoc,'section_rename'),renamed),
+                staleDenied:stale?.status===422,
+                exported:exported.ok&&exported.headers.get('content-disposition')?.startsWith('attachment;')
+                    &&exported.headers.get('cache-control')?.includes('no-store')&&portable.version===1
+                    &&Array.isArray(portable.rows)&&!portableJson.includes('"asset_id"')&&!portableJson.includes('"background_asset_id"'),
+                oversizedDenied,ready,
+                imported:!!imported&&savedScope(imported)&&choose(q(importedDoc,'template_apply'),portableName),
+                sameDraft:importedDoc?.querySelector('[data-live-layout-json]')?.value===original&&detail.value===original};
+        })()`);
+        check(Object.values(management).every(value=>value===true)&&management.imported===true,
+            'Live library renames managed items, refuses stale names, exports and imports portable templates without changing the private draft '+JSON.stringify(management));
+        const bundle = await evaluate(`(async()=>{
+            const form=(doc,action)=>doc.querySelector('.live-editor-library-form:has([name="design_action"][value="'+action+'"])');
+            const exported=form(document,'site_bundle_export'),imported=form(document,'site_bundle_import');
+            const draft=document.querySelector('[data-live-layout-json]').value;
+            if(!exported||!imported)return {setup:false};
+            const post=(target,body)=>fetch(target.getAttribute('action'),{method:'POST',body,credentials:'same-origin'});
+            const download=await post(exported,new FormData(exported));
+            const raw=await download.text();
+            if(!download.ok||!download.headers.get('content-disposition')?.includes('site-design-bundle.json'))return {setup:true,exportCode:download.status};
+            const file=imported.querySelector('[type="file"]'),button=imported.querySelector('button[type="submit"]');
+            const transfer=new DataTransfer();transfer.items.add(new File([raw],'site-design-bundle.json',{type:'application/json'}));
+            file.files=transfer.files;file.dispatchEvent(new Event('change',{bubbles:true}));
+            for(let i=0;i<40&&button.disabled;i++)await new Promise(resolve=>setTimeout(resolve,25));
+            if(button.disabled||!imported.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))return {setup:true,fileReady:false};
+            const input=new FormData(imported);
+            const unconfirmed=await post(imported,input);
+            input.set('confirm_bundle','1');
+            const result=await post(imported,input);
+            const url=new URL(result.url);
+            const doc=new DOMParser().parseFromString(await result.text(),'text/html');
+            const next=form(doc,'site_bundle_import');
+            const stale=await post(imported,input);
+            return {setup:true,fileReady:true,confirmation:unconfirmed.status===422,stale:stale.status===422,
+                scope:result.ok&&url.pathname==='/admin/page/preview'&&url.searchParams.get('id')===${JSON.stringify(draftPage.id)}
+                    &&url.searchParams.get('result')==='bundle-imported',
+                revisions:['colors_revision','styles_revision'].every(name=>Number(next?.elements.namedItem(name)?.value)===Number(input.get(name))+1),
+                sameDraft:doc.querySelector('[data-live-layout-json]')?.value===draft};
+        })()`);
+        check(bundle.setup&&bundle.fileReady&&bundle.confirmation&&bundle.stale&&bundle.scope&&bundle.revisions&&bundle.sameDraft,
+            'Portable site bundle imports privately and returns to the original live draft '+JSON.stringify(bundle));
         await visit('/admin/page/preview?id='+draftPage.id+'&edit=1');
         const autoStart=await evaluate(`(()=>{
             const q=s=>document.querySelector(s),form=q('#live-editor-save');

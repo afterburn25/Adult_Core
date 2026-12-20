@@ -265,8 +265,9 @@ final class DesignController
                     $colorRevision=is_string($colorRevision)?filter_var($colorRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     $textRevision=is_string($textRevision)?filter_var($textRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     if (!is_string($json)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid bundle import form.');
+                    $target=$live?$this->liveDesignDraftLocation($pdo,$_POST):'/admin/design?site_bundle=1';
                     $bundle->import($json,$colorRevision,$textRevision);
-                    header('Location: /admin/design?site_bundle=1&result=bundle-imported',true,303);return;
+                    header('Location: '.$target.'&result=bundle-imported',true,303);return;
                 }
                 if (($_POST['design_action']??null)==='brand_style_apply') {
                     if (($_POST['confirm_brand_style']??null)!=='1') throw new RuntimeException('Confirm replacing both private style drafts.');
@@ -276,8 +277,9 @@ final class DesignController
                     $colorRevision=is_string($colorRevision)?filter_var($colorRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     $textRevision=is_string($textRevision)?filter_var($textRevision,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
                     if (!is_string($preset)||!is_int($colorRevision)||!is_int($textRevision)) throw new RuntimeException('Invalid brand style form.');
+                    $target=$live?$this->liveDesignDraftLocation($pdo,$_POST):'/admin/design?brand_styles=1';
                     (new BrandStylePresets($pdo))->apply($preset,$colorRevision,$textRevision);
-                    header('Location: /admin/design?brand_styles=1&result=brand-style-applied',true,303);return;
+                    header('Location: '.$target.'&result=brand-style-applied',true,303);return;
                 }
                 if (in_array(($_POST['design_action']??null),['global_colors_save','global_colors_publish'],true)) {
                     $palette=new GlobalColors($pdo);
@@ -721,6 +723,14 @@ final class DesignController
         $id=is_string($value)?filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]):false;
         if (!is_int($id)) throw new RuntimeException('Invalid page selection.');
         return $id;
+    }
+
+    private function liveDesignDraftLocation(PDO $pdo,array $input):string
+    {
+        $pageId=array_key_exists('layout_page',$input)?self::layoutPageId($input['layout_page']):null;
+        $region=array_key_exists('layout_region',$input)?GlobalVisualLayouts::region($input['layout_region']):null;
+        if ($region!==null&&$pageId!==null) throw new RuntimeException('Ambiguous live design scope.');
+        return $region===null?$this->liveEditorLocation($pdo,$pageId,null):'/?edit=1&layout_region='.$region;
     }
 
     private function liveEditorLocation(PDO $pdo,?int $pageId,?string $result):string
