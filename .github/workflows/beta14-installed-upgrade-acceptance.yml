@@ -2,6 +2,15 @@ name: Preserved beta.13 to beta.14 installed upgrade acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      database:
+        description: Disposable database engine
+        type: choice
+        options:
+          - mysql
+          - mariadb
+        default: mysql
+        required: true
   pull_request:
     paths:
       - .github/workflows/beta14-installed-upgrade-acceptance.yml
@@ -43,14 +52,15 @@ jobs:
           node --check tests/beta14_upgrade_browser_acceptance.mjs
 
   installed-upgrade:
-    name: Signed artifacts, installed MySQL, HTTP and Chromium
+    name: Signed artifacts, installed ${{ inputs.database }}, HTTP and Chromium
     needs: contract
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'afterburn25/Adult_Core' &&
       github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner &&
-      github.triggering_actor == github.repository_owner
+      github.triggering_actor == github.repository_owner &&
+      (inputs.database == 'mysql' || inputs.database == 'mariadb')
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -58,17 +68,21 @@ jobs:
       # The downloader makes GET requests only.
       contents: write
     services:
-      mysql:
-        image: mysql:8.0
+      database:
+        image: ${{ inputs.database == 'mariadb' && 'mariadb:10.11' || 'mysql:8.0' }}
         env:
           MYSQL_ROOT_PASSWORD: rootsecret
           MYSQL_DATABASE: adultcore_ci
           MYSQL_USER: adultcore
           MYSQL_PASSWORD: adultcorepass
+          MARIADB_ROOT_PASSWORD: rootsecret
+          MARIADB_DATABASE: adultcore_ci
+          MARIADB_USER: adultcore
+          MARIADB_PASSWORD: adultcorepass
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootsecret"
+          --health-cmd="${{ inputs.database == 'mariadb' && 'healthcheck.sh --connect --innodb_initialized' || 'mysqladmin ping -h 127.0.0.1 -prootsecret' }}"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=20
@@ -142,6 +156,7 @@ jobs:
           AC_TEST_DB_NAME: adultcore_ci
           AC_TEST_DB_USER: adultcore
           AC_TEST_DB_PASSWORD: adultcorepass
+          AC_UPGRADE_DATABASE_ENGINE: ${{ inputs.database }}
         run: |
           set -euo pipefail
           export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
@@ -153,7 +168,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: adult-core-beta13-beta14-installed-upgrade-${{ github.sha }}
+          name: adult-core-beta13-beta14-installed-upgrade-${{ inputs.database }}-${{ github.sha }}
           path: ${{ runner.temp }}/adult-core-beta14-upgrade-evidence
           if-no-files-found: error
           compression-level: 6
@@ -166,6 +181,7 @@ jobs:
           ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
           ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
           ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+          DATABASE_ENGINE: ${{ inputs.database }}
         run: |
           {
             echo '## Preserved beta.13 → beta.14 installed-upgrade acceptance'
@@ -176,7 +192,7 @@ jobs:
             echo '- Candidate source commit: `068ea077af6559dd100a77b2caab25c1582fc1c8`'
             echo "- Evidence artifact: [$ARTIFACT_ID]($ARTIFACT_URL), digest \`$ARTIFACT_DIGEST\`"
             echo
-            echo 'This run uses a synthetic license authority, CI-only ephemeral theme publisher, disposable MySQL, loopback HTTP and hosted Chromium.'
+            echo "This run uses a synthetic license authority, CI-only ephemeral theme publisher, disposable $DATABASE_ENGINE, loopback HTTP and hosted Chromium."
             echo 'The source inverse is applied before database migration on the disposable site. Real cPanel, VPS and production rollback remain unverified.'
             echo 'Both signed release matrices retain ten open commercial gates.'
           } >> "$GITHUB_STEP_SUMMARY"
