@@ -1,3 +1,13 @@
+## Unreleased — private license writes
+
+- Lite-to-Pro upgrade requires an exclusive local request lock before reauthentication and edition changes. A concurrent request leaves the operation ready to retry.
+- Lite-to-Pro upgrade publishes its maintenance marker and authenticated recovery snapshot together before changing the database.
+- Lite-to-Pro upgrade and recovery verify their private files before use and confirm all published bytes before clearing the maintenance marker.
+- Browser license replacement and Lite-to-Pro upgrade verify the site hostname before contacting Cajun Web Pro.
+- A core license check records its pending state before contacting the issuer. If the process stops or cannot save a denial, the previous approval stays unavailable until a conclusive check.
+- Opening the license recovery page or rendering a refused check reads the signed local receipt. An approved manual check makes one issuer request.
+- Core license refresh, replacement and rollback share the private atomic writer. They verify the temporary file and destination before publishing a license record or signed cache.
+
 ## Unreleased — unified live editor theme artwork
 
 - Mounted real rendered Professional Theme background and creator layers in the authenticated front-end editor with bidirectional canvas/layer selection and contextual responsive controls.

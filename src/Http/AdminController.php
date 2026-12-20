@@ -62,7 +62,8 @@ final class AdminController
         (new PublicSite($this->root))->handleEditor($path,$method,$admin);
     }
 
-    public function handle(string $path, string $method): void
+    /** @param resource|null $requestLock */
+    public function handle(string $path, string $method, $requestLock = null): void
     {
         // Every administrator route, including login, MFA, licensing and
         // denied/error pages, can contain session-bound CSRF tokens or
@@ -147,7 +148,7 @@ final class AdminController
             return;
         }
         if ($path === '/admin/upgrade') {
-            $this->upgradePage($method, $admin);
+            $this->upgradePage($method, $admin, $requestLock);
             return;
         }
         if ($path === '/admin' && $admin['role'] === 'moderator') {
@@ -346,12 +347,13 @@ final class AdminController
             }
         }
         $saved = $manager->config();
-        $state = $checked ?? $manager->status();
+        $state = $checked ?? $manager->recordedStatus();
         $domain = $saved['domain'] ?? '';
         $content = '<p class="eyebrow">CAJUN WEB PRO · PRODUCT LICENSING</p><h1>Adult_Core license</h1>'
             . '<p class="intro">Activation is required to install and use Adult_Core. Licenses are issued and administered by Cajun Web Pro. '
             . 'Your key is stored privately and never displayed in this workspace.</p>'
-            . '<section class="panel"><p><strong>Current status:</strong> ' . self::escape($state) . '</p>'
+            . '<section class="panel"><p><strong>License status:</strong> '
+            . self::escape($state === 'refresh_required' ? 'Cached approval needs a fresh check.' : $state) . '</p>'
             . ($checked === null ? '' : '<p role="status" class="muted"><strong>Fresh validation:</strong> ' . self::escape(match ($issuerVerdict) {
                 'valid' => 'Cajun Web Pro confirmed this license is active.',
                 'denied' => 'Cajun Web Pro rejected this license; access is disabled.',
@@ -370,7 +372,7 @@ final class AdminController
                 : '')
             . '<p><strong>Product SKU:</strong> ' . self::escape((string)($saved['sku'] ?? 'not configured')) . '</p>'
 . '<p><strong>Registered hostname:</strong> ' . self::escape($domain === '' ? 'not configured' : $domain) . '</p>'
-            . '<p class="muted">The status is cached for up to one hour. Check now contacts Cajun Web Pro without displaying your key; a temporary outage is not proof of revocation.</p>'
+            . '<p class="muted">This page reads the saved license receipt. Check license now contacts Cajun Web Pro without displaying your key.</p>'
             . '<form method="post" action="/admin/license"><input type="hidden" name="csrf" value="' . self::escape(AdminSession::csrf()) . '">'
             . '<input type="hidden" name="license_action" value="check"><button type="submit" class="btn btn-outline">Check license now</button></form>'
             . '</section>'
@@ -386,7 +388,8 @@ final class AdminController
     }
 
     /** Same-installation edition change, never a fresh installer or new database. */
-    private function upgradePage(string $method, array $admin): void
+    /** @param resource|null $requestLock */
+    private function upgradePage(string $method, array $admin, $requestLock): void
     {
         if (!RolePolicy::allows($admin['role'], 'site.settings.manage')) {
             $this->error(403, 'Access denied', 'Administrator settings permission is required.');
@@ -421,13 +424,23 @@ final class AdminController
                 (new \AdultCore\Installer\InstallRateLimiter($this->root . '/storage'))->consume(
                     'edition:' . (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown')
                 );
-                // Step-up credential check. An open administrator session is not
-                // sufficient to mutate the edition and private license secrets.
-                $identity = (new AdminAccounts(Connection::open($this->root)))->verifyCredentials($admin['email'], $password);
-                if ($identity === null || $identity['id'] !== $admin['id']) {
-                    throw new \RuntimeException('Administrator password verification failed.');
+                if (!$upgrade->upgrade($candidate, $licensed['domain'], $requestLock,
+                    function () use ($admin, $password): void {
+                        $identity = (new AdminAccounts(Connection::open($this->root)))
+                            ->verifyCredentials($admin['email'], $password);
+                        if ($identity === null || $identity['id'] !== $admin['id']
+                            || !RolePolicy::allows($identity['role'], 'site.settings.manage')) {
+                            throw new \RuntimeException('Administrator password verification failed.');
+                        }
+                    })) {
+                    // The shared request lock may no longer be held. Return
+                    // without consulting other site state or rendering admin data.
+                    http_response_code(409);
+                    header('Retry-After: 30');
+                    echo '<main><h1>Edition upgrade is busy</h1>'
+                        . '<p>Wait for current requests to finish, then reopen <a href="/admin/upgrade">the upgrade page</a>.</p></main>';
+                    return;
                 }
-                $upgrade->upgrade($candidate, $licensed['domain']);
                 $this->redirect('/admin/license?upgraded=1');
                 return;
             } catch (\InvalidArgumentException | \RuntimeException $exception) {

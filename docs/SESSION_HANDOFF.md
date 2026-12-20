@@ -1,3 +1,45 @@
+## Private core license replacement
+
+The browser upgrade now promotes its request lock to exclusive before
+reauthentication and edition state changes. The disposable HTTP test holds
+the lock in an independent PHP worker, checks the busy response and absence
+of issuer traffic, then releases the worker and checks ordinary preflight.
+
+Lite-to-Pro upgrade publishes one private authenticated marker containing
+its rollback metadata before changing SQL. The installed database fixture
+now exits a dedicated PHP worker immediately after committing the edition
+change, then checks authentication refusal, exact recovery and recovery
+from the preceding format.
+
+Lite-to-Pro upgrade checks all three private state paths before issuer
+contact. Rollback checks them before SQL changes and can recreate a missing
+state file from its authenticated snapshot. Disposable MySQL coverage checks
+unsafe upgrade preflight, interrupted rollback refusal and exact restoration
+before a successful Pro upgrade.
+
+Browser license replacement and Lite-to-Pro preflight now verify the requested
+binding against the actual browser hostname before licensing calls. The
+disposable HTTP fixture checks both refusal paths, zero issuer dispatch and
+byte-for-byte preservation of the local licensing files.
+
+Core refresh uses a signed checking receipt to keep an old approval from
+surviving an interrupted check or failed denial write. The focused fixture
+checks a concurrent read, an issuer denial whose cache write fails, a PHP child
+exit inside the transport, normal signed outage grace and recovery through a
+conclusive response.
+
+The license page reads the signed local receipt. Only a permitted manual
+action contacts the issuer from that screen. The disposable HTTP fixture
+counts actual outbound dispatch attempts for a stale receipt, invalid CSRF,
+an explicit check, a limited request and ordinary runtime revalidation.
+
+Core license refresh, same-edition replacement and console rollback use the
+verified private writer for configuration and cache publication. Coverage
+checks off-directory temporary allocation on both create and replace, signed
+revocation and renewal persistence, and refusal of a multiply linked cache.
+Require hosted PHP and installed regression results on the reviewed head.
+Cajun Web Pro staging and merchant lifecycle qualification remain open.
+
 ## Opt-in live layout autosave and conflict recovery — 2026-12-12
 
 PRs #351–353 failed the installed create-page assertion despite successful HTTP responses with the expected private editor, positive ID and private body. The outer JavaScript regex was over-escaped. Corrected all three branches with canonical positive safe-integer identity checks; new heads #351 `18f440bf40605c0355ccd63f6c870cb957e06b58`, #352 `9e6607131949c2f0f35e77c984a8f05e1825ba`, #353 `c952f42a99cea1a2843047d73a37da39a81c717c`. Require fresh qualification; no failed PR merged.

@@ -439,6 +439,58 @@ assertCheck('Restored private directory permits secure atomic publication',
     file_get_contents($unsafePrivate.'/database.php')==='synthetic-owner-only-data'
     &&(fileperms($unsafePrivate.'/database.php') & 0077)===0);
 unlink($unsafePrivate.'/database.php');
+
+// Isolate PHP's temporary-directory fallback so the remaining checks
+// still exercise the built-in filesystem functions.
+$fallbackFixture = <<<'PHP'
+namespace AdultCore\Installer {
+    function tempnam(string $directory, string $prefix): string|false {
+        return \tempnam($GLOBALS['fallbackDirectory'], $prefix);
+    }
+    function fopen(...$arguments) {
+        throw new \LogicException('The off-directory allocation was opened.');
+    }
+}
+namespace {
+    require $argv[1];
+    $GLOBALS['fallbackDirectory'] = $argv[3];
+    try {
+        if ($argv[4] === 'replacement') {
+            \AdultCore\Installer\AtomicFile::replace($argv[2], 'disposable-private-fixture');
+        } else {
+            \AdultCore\Installer\AtomicFile::write($argv[2], 'disposable-private-fixture');
+        }
+    } catch (\RuntimeException $error) {
+        exit($error->getMessage() === 'Private temporary file was created outside its destination directory.' ? 0 : 2);
+    }
+    exit(3);
+}
+PHP;
+$fallbackTarget = $realPrivate . '/fallback-target.php';
+foreach (['initial creation', 'replacement'] as $write) {
+    if ($write === 'replacement') AtomicFile::write($fallbackTarget, 'previous private bytes');
+    $fallbackProcess = proc_open([
+        PHP_BINARY, '-r', $fallbackFixture, '--',
+        $root . '/src/Support/Autoload.php',
+        $fallbackTarget,
+        $unsafePrivate,
+        $write,
+    ], [0 => ['pipe', 'r'], 1 => STDOUT, 2 => STDERR], $fallbackPipes);
+    if (!is_resource($fallbackProcess)) {
+        throw new RuntimeException('Cannot start private temporary file fixture.');
+    }
+    fclose($fallbackPipes[0]);
+    assertCheck('Atomic ' . $write . ' rejects off-directory allocation before opening it',
+        proc_close($fallbackProcess) === 0);
+    if ($write === 'replacement') {
+        assertCheck('Refused replacement preserves the exact existing private bytes',
+            file_get_contents($fallbackTarget) === 'previous private bytes');
+        unlink($fallbackTarget);
+    }
+    assertCheck('Refused ' . $write . ' leaves no temporary files',
+        scandir($realPrivate) === ['.', '..'] && scandir($unsafePrivate) === ['.', '..']);
+}
+
 rmdir($unsafePrivate);
 rmdir($realPrivate);
 $limiter = new InstallRateLimiter($testRoot);

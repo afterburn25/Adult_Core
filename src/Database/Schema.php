@@ -10,13 +10,14 @@ use RuntimeException;
 /** Minimal install schema; membership/content migrations will be separate. */
 final class Schema
 {
+    public const DATABASE_NOT_EMPTY = 'Database is not empty. Choose a fresh database dedicated to Adult Core.';
     private const TABLES = ['ac_schema_migrations', 'ac_users', 'ac_settings', 'ac_installations', 'ac_admin_mfa'];
 
     public static function assertFresh(PDO $pdo): void
     {
-        $existing = $pdo->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(PDO::FETCH_COLUMN);
-        if (array_filter($existing, static fn($table): bool => is_string($table) && str_starts_with($table, 'ac_')) !== []) {
-            throw new RuntimeException('Database already contains Adult Core tables. Use a fresh empty database; do not overwrite an existing installation.');
+        $existing = $pdo->query('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() LIMIT 1');
+        if ($existing->fetchColumn() !== false) {
+            throw new RuntimeException(self::DATABASE_NOT_EMPTY);
         }
     }
 

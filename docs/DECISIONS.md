@@ -1,3 +1,46 @@
+## Private license write boundary
+
+Edition upgrades use the same exclusive local request guard as console
+rollback. The browser promotes its existing lifetime lock after permission,
+CSRF and rate checks, then reauthenticates the administrator before proceeding.
+A failed lock conversion returns a fixed busy response without reading
+mutable site state afterwards.
+
+The edition upgrade maintenance marker contains the authenticated pre-upgrade
+files. Publish and synchronize it before changing SQL. Authenticate the
+snapshot before rollback and synchronize the restored directories before
+clearing maintenance. Preserve compatibility with authenticated pending
+operations that use the previous directory-based snapshot.
+
+Edition upgrade and rollback share the verified atomic writer for the three
+edition files. Before rollback changes the database, check every restore
+destination against the writer's private-file requirements. A missing
+destination may be recreated from the authenticated snapshot during recovery.
+Clear the pending marker only after readback of each expected file and
+verification of the final installed edition.
+
+For HTTP callers, same-edition replacement and Lite-to-Pro upgrade use the
+installer's normalized request-host comparison before issuer contact. A
+domain move therefore takes effect only through the new registered hostname.
+
+Under the refresh lock, replace an existing approval with a signed checking
+receipt before contacting the issuer. That receipt grants neither access nor
+outage grace. Only the same completed transient attempt can restore the
+previous signed approval with its original timestamps. A check interrupted
+before publishing its outcome requires a fresh conclusive issuer response.
+
+The sign-in and license repair routes have their own authorization checks.
+Skip automatic issuer checks at their front-controller entry. The license
+page reads the signed local receipt until a permitted POST explicitly checks
+or replaces the license. Other site routes continue to require the active
+runtime license verdict.
+
+Core license writes use the same private atomic publication path as initial
+installation. Renewal and revocation cache updates keep the refresh lock.
+Replacement and console rollback keep both license locks and the signed pending
+marker through publication of the configuration and cache. The atomic writer
+checks temporary file custody and rejects a changed destination before rename.
+
 ## Decision: live structural editing mutates the existing validated document — 2026-12-07
 
 The main front-end editor must not introduce a second page model merely to support direct layout work. Its section, column and component operations therefore mutate the same bounded `VisualLayout` version-one document already owned by `VisualLayoutDrafts` or `PageVisualLayouts`. The browser may project that private document into the actual canvas and maintain transient selection/undo state, but `/admin/design?live=1` remains the only write boundary and `VisualLayout::validate()` remains authoritative on save.

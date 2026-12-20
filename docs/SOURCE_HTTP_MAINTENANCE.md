@@ -87,3 +87,10 @@ Lease and maintenance receipt readers now require bounded, private regular files
 ## Source maintenance control file custody
 
 New source lease receipts and maintenance markers are created with a restrictive umask and verified by readback before success. Both readers require exactly one filesystem link; a hard-linked original or alias cannot authorize cleanup. Offline regressions verify refusal and recovery after removing synthetic aliases. No production activation or independent worker shutdown is certified.
+
+## Lite-to-Pro edition upgrade
+
+The authenticated Lite-to-Pro upgrade also uses the exclusive local request
+guard. It promotes the approved form's existing request lock without waiting
+and returns a fixed busy response if another local request is active. CLI
+edition upgrade takes the same exclusive lock directly.

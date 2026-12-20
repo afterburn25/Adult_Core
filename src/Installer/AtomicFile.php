@@ -11,22 +11,70 @@ final class AtomicFile
 {
     public static function write(string $path, string $contents): void
     {
-        $directory = dirname($path);
+        self::publish($path, $contents, false);
+    }
+
+    /** The caller must serialize replacements with its existing state lock. */
+    public static function replace(string $path, string $contents): void
+    {
+        self::publish($path, $contents, true);
+    }
+
+    public static function assertReplaceable(string $path): void
+    {
+        self::directory(dirname($path));
+        self::target($path);
+    }
+
+    private static function directory(string $directory): array
+    {
         clearstatcache(true, $directory);
         $parent = @lstat($directory);
+        $canonicalDirectory = realpath($directory);
         if (!is_array($parent) || ($parent['mode'] & 0170000) !== 0040000
-            || ($parent['mode'] & 0002) !== 0 || !is_writable($directory)
-            || file_exists($path) || is_link($path)) {
+            || $canonicalDirectory === false || ($parent['mode'] & 0002) !== 0 || !is_writable($directory)) {
+            throw new RuntimeException('Secure configuration target unavailable.');
+        }
+        return [$parent, $canonicalDirectory];
+    }
+
+    /** A missing name is allowed for restoration of a missing private file. */
+    private static function target(string $path): ?array
+    {
+        clearstatcache(true, $path);
+        $target = @lstat($path);
+        if ($target === false) return null;
+        if (($target['mode'] & 0170000) !== 0100000 || $target['nlink'] !== 1
+            || ($target['mode'] & 0022) !== 0) {
+            throw new RuntimeException('Secure configuration target unavailable.');
+        }
+        return array_intersect_key($target, array_flip(['dev', 'ino', 'mode', 'nlink', 'size', 'mtime', 'ctime']));
+    }
+
+    private static function publish(string $path, string $contents, bool $replace): void
+    {
+        $directory = dirname($path);
+        [$parent, $canonicalDirectory] = self::directory($directory);
+        $original = self::target($path);
+        if (!$replace && $original !== null) {
             throw new RuntimeException('Secure configuration target unavailable.');
         }
         // This check lives at the final secret-write boundary, independently
         // of installer/host preflight. It rejects redirected or world-writable
         // parents even when an earlier capability check passed.
-        $temporary = tempnam($directory, '.ac-');
+        $temporary = @tempnam($directory, '.ac-');
         if ($temporary === false) {
             throw new RuntimeException('Could not create private temporary file.');
         }
         try {
+            // PHP can allocate in the system temp directory when the target
+            // directory cannot supply a file. Keep private bytes and the
+            // eventual rename on the destination filesystem.
+            $allocatedDirectory = dirname($temporary);
+            clearstatcache(true, $allocatedDirectory);
+            if (realpath($allocatedDirectory) !== $canonicalDirectory) {
+                throw new RuntimeException('Private temporary file was created outside its destination directory.');
+            }
             if (!chmod($temporary, 0600)) {
                 throw new RuntimeException('Could not secure temporary file.');
             }
@@ -45,7 +93,8 @@ final class AtomicFile
                     && ($info['mode'] & 0077) === 0
                     && $info['nlink'] === 1;
                 if (!$regular($before) || !$regular($opened) || $opened['size'] !== 0
-                    || $opened['ino'] !== $before['ino'] || $opened['dev'] !== $before['dev']) {
+                    || $opened['ino'] !== $before['ino'] || $opened['dev'] !== $before['dev']
+                    || $opened['dev'] !== $parent['dev']) {
                     throw new RuntimeException('Private temporary configuration file was redirected.');
                 }
                 $written = 0;
@@ -81,10 +130,9 @@ final class AtomicFile
             } finally {
                 fclose($handle);
             }
-            // POSIX rename replaces an existing destination; the one-shot
-            // installer lock serializes cooperating writers. There is still
-            // no claim of atomicity across arbitrary same-owner attackers.
-            if (file_exists($path) || is_link($path) || !rename($temporary, $path)) {
+            // Each caller holds its write lock. Reject a destination that
+            // changed while staging bytes before the final same-directory rename.
+            if (self::target($path) !== $original || !rename($temporary, $path)) {
                 throw new RuntimeException('Could not publish private configuration.');
             }
         } finally {

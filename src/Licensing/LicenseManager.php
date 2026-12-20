@@ -6,6 +6,7 @@ namespace AdultCore\Licensing;
 
 use AdultCore\Installer\AtomicFile;
 use AdultCore\Installer\InstallationState;
+use AdultCore\Installer\InstallInput;
 use RuntimeException;
 
 /** Install-time activation, server-side renewal, and online Cajun Web Pro revocation enforcement. */
@@ -53,6 +54,9 @@ final class LicenseManager
         if (file_exists($marker) || is_link($marker)) {
             throw new RuntimeException('Interrupted license update requires server-console rollback.');
         }
+        if (PHP_SAPI !== 'cli') {
+            InstallInput::assertRequestHost($domain, (string) ($_SERVER['HTTP_HOST'] ?? ''));
+        }
         $record = $this->verifyForInstall($key, $domain);
         $appKey = $this->appKey();
         if ($appKey === null) throw new RuntimeException('Installation secret unavailable.');
@@ -80,8 +84,8 @@ final class LicenseManager
                 if (!flock($refresh, LOCK_EX)) throw new RuntimeException('License refresh lock unavailable.');
                 $licensePath = $this->root . '/config/license.php';
                 $cachePath = $this->root . '/storage/license-cache.json';
-                $this->assertPrivateReplaceable($licensePath);
-                $this->assertPrivateReplaceable($cachePath);
+                AtomicFile::assertReplaceable($licensePath);
+                AtomicFile::assertReplaceable($cachePath);
                 $previous = $this->config();
                 if ($previous === null || $previous['edition'] !== $installed) {
                     throw new RuntimeException('Current installed license could not be verified.');
@@ -94,8 +98,8 @@ final class LicenseManager
                 // Publish a signed rollback snapshot BEFORE either file changes.
                 // If interrupted, the site stays locked until CLI recovery.
                 AtomicFile::write($marker, LicenseUpdateRecovery::snapshot($previous, $oldCache, $appKey));
-                $this->replacePrivate($licensePath, $this->configCode($record));
-                $this->replacePrivate($cachePath, LicenseState::encode(
+                AtomicFile::replace($licensePath, $this->configCode($record));
+                AtomicFile::replace($cachePath, LicenseState::encode(
                     $record['license_key'], $record['domain'], $appKey, 'valid', time(), time(), $record['sku']
                 ));
                 if (!@unlink($marker)) {
@@ -116,6 +120,17 @@ final class LicenseManager
      * It still honors domain checks, single-flight locking and signed cache storage.
      */
     public function status(?string $host = null, bool $forceRefresh = false): string
+    {
+        return $this->evaluateStatus($host, $forceRefresh, allowRefresh: true);
+    }
+
+    /** Read the local receipt for display without making or implying an issuer check. */
+    public function recordedStatus(?string $host = null): string
+    {
+        return $this->evaluateStatus($host, forceRefresh: false, allowRefresh: false);
+    }
+
+    private function evaluateStatus(?string $host, bool $forceRefresh, bool $allowRefresh): string
     {
         $this->lastAuthorityResponse = null;
         $marker = $this->root . LicenseUpdateRecovery::MARKER;
@@ -144,37 +159,62 @@ final class LicenseManager
         }
         $cached = $this->cache($record, $appKey);
         $now = time();
-        if ($cached !== null) {
-            if (!$forceRefresh && $cached['checked_at'] + self::REFRESH_SECONDS > $now) {
-                return $this->sameSnapshot($record,$appKey) ? $cached['verdict'] : 'unavailable';
-            }
+        if (!$forceRefresh && ($fresh = self::freshVerdict($cached, $now)) !== null) {
+            return $this->sameSnapshot($record, $appKey) ? $fresh : 'unavailable';
+        }
+        if (!$allowRefresh) {
+            if ($cached === null || $cached['verdict'] === LicenseState::CHECKING
+                || !$this->sameSnapshot($record, $appKey)) return 'unavailable';
+            return $cached['verdict'] === 'denied' ? 'denied' : 'refresh_required';
         }
         // A single in-flight network refresh per installation. No nonblocking
         // request can bypass the grace bound or a recorded explicit denial.
         $fp = @fopen($refreshPath, 'c+');
-        if ($fp === false) return $this->sameSnapshot($record,$appKey) ? $this->transientVerdict($cached,$now) : 'unavailable';
+        if ($fp === false) {
+            return $this->sameSnapshot($record, $appKey)
+                ? $this->transientVerdict($this->cache($record, $appKey), $now) : 'unavailable';
+        }
         try {
             if (!flock($fp, LOCK_EX | LOCK_NB)) {
                 // A competing replacement may have changed the active key,
                 // SKU or signed installation while this request was waiting.
-                return $this->sameSnapshot($record,$appKey) ? $this->transientVerdict($cached,$now) : 'unavailable';
+                return $this->sameSnapshot($record, $appKey)
+                    ? $this->transientVerdict($this->cache($record, $appKey), $now) : 'unavailable';
             }
             // The snapshot read before acquiring the refresh lock is not an
             // authority to refresh a newly replaced configuration.
             if (!$this->sameSnapshot($record,$appKey)) return 'unavailable';
             $cached = $this->cache($record, $appKey);
-            if (!$forceRefresh && $cached !== null && $cached['checked_at'] + self::REFRESH_SECONDS > $now) return $cached['verdict'];
+            if (!$forceRefresh && ($fresh = self::freshVerdict($cached, $now)) !== null) return $fresh;
+            $hasPreviousApproval = ($cached['verdict'] ?? null) === 'valid';
+            // Retire cached authority before asking for a new issuer verdict.
+            // If the process exits or publication fails, only this request
+            // remembered the prior approval and disk contains no usable grant.
+            if ($hasPreviousApproval) {
+                try {
+                    $this->writeCache($record, $appKey, LicenseState::CHECKING, $now, $cached['last_success']);
+                } catch (\Throwable) {
+                    return 'unavailable';
+                }
+            }
             $verdict = $this->authority()->validate($record['license_key'], $record['domain'], $record['sku']);
             // Even a valid response is unusable if the installed identity
             // changed while the network call was outstanding.
             if (!$this->sameSnapshot($record,$appKey)) return 'unavailable';
             $this->lastAuthorityResponse = $verdict;
-            if ($verdict === 'valid' || $verdict === 'denied') {
-                $last = $verdict === 'valid' ? $now : ($cached['last_success'] ?? 0);
-                $raw = LicenseState::encode($record['license_key'], $record['domain'], $appKey, $verdict, $now, $last, $record['sku']);
-                try { $this->replacePrivate($this->root . '/storage/license-cache.json', $raw); }
-                catch (\Throwable) { return 'unavailable'; }
-                return $verdict;
+            try {
+                if ($verdict !== 'transient') {
+                    $this->writeCache($record, $appKey, $verdict, $now,
+                        $verdict === 'valid' ? $now : ($cached['last_success'] ?? 0));
+                    return $verdict;
+                }
+                // Only a completed transient attempt that staged a known
+                // approval may restore it, retaining its exact time limits.
+                if ($hasPreviousApproval) {
+                    $this->writeCache($record, $appKey, 'valid', $cached['checked_at'], $cached['last_success']);
+                }
+            } catch (\Throwable) {
+                return 'unavailable';
             }
             return $this->transientVerdict($cached, $now);
         } finally {
@@ -234,6 +274,20 @@ final class LicenseManager
         return is_string($raw) ? LicenseState::decode($raw, $record['license_key'], $record['domain'], $appKey, $record['sku']) : null;
     }
 
+    private function writeCache(#[\SensitiveParameter] array $record, #[\SensitiveParameter] string $appKey,
+        string $verdict, int $checkedAt, int $lastSuccess): void
+    {
+        AtomicFile::replace($this->root . '/storage/license-cache.json', LicenseState::encode(
+            $record['license_key'], $record['domain'], $appKey, $verdict, $checkedAt, $lastSuccess, $record['sku']
+        ));
+    }
+
+    private static function freshVerdict(?array $cached, int $now): ?string
+    {
+        return $cached !== null && $cached['verdict'] !== LicenseState::CHECKING
+            && $cached['checked_at'] + self::REFRESH_SECONDS > $now ? $cached['verdict'] : null;
+    }
+
     private function sameSnapshot(#[\SensitiveParameter] array $record, #[\SensitiveParameter] string $appKey): bool
     {
         clearstatcache();
@@ -256,28 +310,5 @@ final class LicenseManager
     private function configCode(array $record): string
     {
         return "<?php\n// Cajun Web Pro license (private; NEVER commit, display or log this key).\nreturn " . var_export($record, true) . ";\n";
-    }
-
-    private function assertPrivateReplaceable(string $path): void
-    {
-        $dir = dirname($path);
-        if (!is_dir($dir) || !is_writable($dir) || is_link($path)
-            || (file_exists($path) && !is_file($path))) {
-            throw new RuntimeException('Private licensing storage unavailable.');
-        }
-    }
-
-    private function replacePrivate(string $path, string $contents): void
-    {
-        $this->assertPrivateReplaceable($path);
-        $dir = dirname($path);
-        $temp = tempnam($dir, '.license-');
-        if ($temp === false) throw new RuntimeException('Private licensing storage unavailable.');
-        try {
-            if (!chmod($temp, 0600) || file_put_contents($temp, $contents, LOCK_EX) !== strlen($contents)
-                || !rename($temp, $path)) throw new RuntimeException('Could not save private license state.');
-        } finally {
-            if (is_file($temp)) unlink($temp);
-        }
     }
 }
