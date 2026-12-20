@@ -363,10 +363,24 @@ def verify_product(index, suffix, identity, issuer_site, directory):
 
         public(200)
         if term == "once":
-            require(issue("deny")["state"] == "suspended", f"{sku} suspension setup failed")
+            if suffix == "PRO":
+                owner = FixtureOwnerSession()
+                owner.login()
+                license_id = issue("owner-license-id")["id"]
+                owner.transition(owner.license_page(), license_id, "suspend")
+                require("Software license is now suspended." in owner.license_page(),
+                        "Owner suspend form did not change the license")
+            else:
+                require(issue("deny")["state"] == "suspended", f"{sku} suspension setup failed")
             refresh("denied")
             public(503)
-            require(issue("restore")["state"] == "active", f"{sku} restoration setup failed")
+            if suffix == "PRO":
+                owner.transition(owner.license_page(), license_id, "restore")
+                require("Software license is now active." in owner.license_page(),
+                        "Owner restore form did not change the suspended license")
+                print("PASS real Cajun owner suspension and restoration of an installed Pro license", flush=True)
+            else:
+                require(issue("restore")["state"] == "active", f"{sku} restoration setup failed")
             refresh("valid")
             public(200)
             lifecycle = "suspension blocked access; resumption restored it"
