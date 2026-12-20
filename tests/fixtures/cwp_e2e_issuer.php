@@ -96,6 +96,23 @@ function disposable_subscription_notice(int $invoice, string $subscription, stri
 }
 
 switch ($action) {
+    case 'notification-setup':
+        require_once CWP_CODE_ROOT . '/app/billing/attempts.php';
+        require_once CWP_CODE_ROOT . '/app/billing/notifications.php';
+        attempts_migrate($password);
+        notifications_migrate($password);
+        payments_save('sandbox', 0, ['api_login_id' => 'sandbox-disposable', 'transaction_key' => 'DisposableOnly00',
+            'signature_key' => str_repeat('b', 128), 'public_client_key' => 'disposable-only'], $password);
+        $result = ['ready' => notifications_ready()];
+        break;
+    case 'notification-state':
+        require_once CWP_CODE_ROOT . '/app/billing/attempts.php';
+        require_once CWP_CODE_ROOT . '/app/billing/notifications.php';
+        $receiver = notifications_config();
+        $result = ['enabled' => $receiver['enabled'], 'revision' => $receiver['revision'],
+            'attempts' => (int)query('SELECT COUNT(*) FROM ' . table('payment_attempts'))->fetchColumn(),
+            'notifications' => (int)query('SELECT COUNT(*) FROM ' . table('payment_notifications'))->fetchColumn()];
+        break;
     case 'generic-catalog':
     case 'generic-issue':
         require __DIR__ . '/cwp_e2e_generic.php';

@@ -27,7 +27,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "b8c707286c4617c286e73064715ec5471c557573"
+CAJUN_SOURCE = "14ab9ab651ff3fd8340b6baa31497a8157e9e368"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
@@ -264,6 +264,26 @@ def verify_new_software(issuer_site):
     print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
     verify_new_software_owner_issue(family + "-PLUS-YEAR", "owner-" + domain, product["release_id"])
     verify_new_software_purchases(issuer_site, family, "paid-" + domain, product["asset_id"], package)
+
+
+def verify_receiver_config_refuses_http(issuer_site):
+    def issuer(action):
+        return php("cwp_e2e_issuer.php", [action, issuer_site, PREFIX + "PRO-MONTH", "pro-month.example.test"])
+
+    require(issuer("notification-setup") == {"ready": True}, "Sandbox receiver prerequisites did not prepare")
+    before = issuer("notification-state")
+    require(before == {"enabled": False, "revision": 0, "attempts": 0, "notifications": 0},
+            "Sandbox receiver fixture did not start empty and disabled")
+    owner = FixtureSession()
+    owner.login()
+    path = "/admin/index.php?view=payment-notifications"
+    fields = AdminForms(owner.page(path)).action("payments_notification_configure")
+    status, page = owner.request(path, {**fields, "owner_password": OWNER_PASSWORD, "enabled": "1",
+                                        "webhook_id": "01234567-89ab-cdef-0123-456789abcdef"})
+    require(status == 200 and "Receiver configuration requires HTTPS." in page,
+            "The authenticated HTTP refusal did not identify the HTTPS requirement")
+    require(issuer("notification-state") == before, "The refused HTTP request changed sandbox receiver or payment state")
+    print("PASS owner receiver configuration on HTTP shows the HTTPS requirement and leaves sandbox state unchanged", flush=True)
 
 
 def verify_new_software_registration(name):
@@ -635,6 +655,7 @@ def main():
             require(prepared == {"prepared": True}, "Cajun Web licensing schema did not prepare")
             issuer_log = directory / "issuer.log"
             with server(config.parent, ISSUER_PORT, issuer_log), pro_agent_fixture("pro"):
+                verify_receiver_config_refuses_http(config.parent)
                 status, _ = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091")
                 require(status == 405, f"Expected Cajun Web's real POST-only endpoint, got {status}")
                 for index, (suffix, identity) in enumerate(PRODUCTS.items(), start=1):
