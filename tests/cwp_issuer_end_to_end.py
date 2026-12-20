@@ -20,7 +20,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "e6b281caebe0291d2f9fd2c2ff4ee1c7c5f67494"
+CAJUN_SOURCE = "0a1033f49308b29771069e598aea945465541ca4"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
@@ -254,21 +254,39 @@ def verify_product(index, suffix, identity, issuer_site, directory):
                 verify_paid_addon(site, issue, consume, key, sku, domain, refresh, public)
         else:
             require(issue("failed-payment")["state"] == "subscription_payment_failed", f"{sku} payment failure stayed unapplied")
-            refresh("valid")
-            public(200)
+            refresh("denied")
+            public(503)
+            require(issue("renewal-wrong-amount")["state"] == "wrong_amount", f"{sku} accepted a mismatched payment")
+            refresh("denied")
+            public(503)
+            cancelled_during_hold = suffix == "PRO-MONTH"
+            if cancelled_during_hold:
+                require(issue("cancel")["state"] == "subscription_cancelled", f"{sku} cancellation stayed unapplied")
+                refresh("denied")
+                public(503)
             require(issue("expire")["state"] == "expired", f"{sku} expiration setup failed")
             refresh("denied")
             public(503)
-            require(issue("renewal")["state"] == "renewal_recorded", f"{sku} renewal did not settle")
+            manually_revoked = suffix == "PRO-YEAR"
+            if manually_revoked:
+                require(issue("manual-revoke")["state"] == "revoked", f"{sku} owner revocation stayed unapplied")
+                require(issue("renewal-manually-revoked")["state"] == "renewal_recorded_review", f"{sku} renewal did not settle under owner revocation")
+                refresh("denied")
+                public(503)
+                require(issue("manual-restore")["state"] == "active", f"{sku} owner restoration stayed unapplied")
+            else:
+                require(issue("renewal")["state"] == "renewal_recorded", f"{sku} renewal did not settle")
+            require(issue("failed-payment-replay")["state"] == "replay", f"{sku} reapplied an earlier payment notification")
             refresh("valid")
             public(200)
-            require(issue("cancel")["state"] == "subscription_cancelled", f"{sku} cancellation stayed unapplied")
-            refresh("valid")
-            public(200)
+            if not (cancelled_during_hold or manually_revoked):
+                require(issue("cancel")["state"] == "subscription_cancelled", f"{sku} cancellation stayed unapplied")
+                refresh("valid")
+                public(200)
             require(issue("expire")["state"] == "expired", f"{sku} cancelled access did not reach its time boundary")
             refresh("denied")
             public(503)
-            lifecycle = "failed payment and cancellation preserved paid time; expiry blocked access; renewal restored it"
+            lifecycle = "failed payment blocked access; wrong amount and old notices could not unlock or re-lock it; verified renewal restored billing access"
     print(f"PASS {sku}: installed as {edition}/{term}; wrong host denied; {lifecycle}", flush=True)
 
 

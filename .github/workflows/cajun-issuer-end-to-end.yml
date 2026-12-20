@@ -1,4 +1,4 @@
-name: Cajun Web issuer end-to-end
+name: Cajun Web billing suspension qualification
 
 on:
   pull_request:
@@ -13,7 +13,7 @@ on:
       - 'config/editions/**'
       - 'public/index.php'
   push:
-    branches: [main]
+    branches: ['qualification/cajun-billing-hold-validation']
     paths:
       - '.github/workflows/cajun-issuer-end-to-end.yml'
       - 'tests/cwp_issuer_end_to_end.py'
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: afterburn25/Cajun_Web
-          ref: e6b281caebe0291d2f9fd2c2ff4ee1c7c5f67494
+          ref: 0a1033f49308b29771069e598aea945465541ca4
           persist-credentials: false
           path: cajun
       - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
@@ -87,6 +87,14 @@ jobs:
           AC_CWP_E2E: disposable-local-only
         run: |
           set -euo pipefail
+          php -l ../cajun/site/app/billing/software_subscriptions.php
+          php -l ../cajun/site/app/billing/software_subscription_settle.php
+          php -l ../cajun/site/app/billing/software_payment_review.php
+          php -l ../cajun/site/app/billing/software_subscription_enroll.php
+          php -l ../cajun/site/app/licenses/software_grants.php
+          php -l ../cajun/site/database/schema/software_commerce_schema.php
+          php -l ../cajun/site/database/migrations/software_commerce_migrate.php
+          php ../cajun/tests/software_subscription_event_contract.php
           php -l tests/fixtures/cwp_e2e_issuer.php
           php -l tests/fixtures/cwp_e2e_consumer.php
           php -l tests/fixtures/cwp_e2e_generic.php

@@ -174,22 +174,30 @@ switch ($action) {
         $result = ['state' => $state['state']];
         break;
     case 'failed-payment':
+    case 'failed-payment-replay':
     case 'expire':
     case 'renewal':
+    case 'renewal-manually-revoked':
+    case 'renewal-wrong-amount':
     case 'cancel':
+    case 'manual-revoke':
+    case 'manual-restore':
         if ($term === 'once') throw new RuntimeException('No recurring billing exists for this license.');
-        $sub = one('SELECT s.id,s.invoice_id,s.gateway_subscription_id,e.license_id,e.expires_at FROM ' . table('software_subscriptions')
+        $sub = one('SELECT s.id,s.invoice_id,s.gateway_subscription_id,s.status,e.license_id,e.expires_at FROM ' . table('software_subscriptions')
             . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id JOIN '
             . table('website_licenses') . ' l ON l.id=e.license_id WHERE l.product_id=? AND s.client_id=1', [$sku]);
         if (!$sub || !$sub['gateway_subscription_id']) throw new RuntimeException('Recurring test subscription is missing.');
         $gatewayId = (string)$sub['gateway_subscription_id'];
-        if ($action === 'failed-payment' || $action === 'cancel') {
+        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'cancel'], true)) {
             if ($action === 'cancel') query('DELETE FROM ' . table('rate_limits')); // Begin the cancellation scenario's own window.
             $event = 'net.authorize.customer.subscription.' . ($action === 'cancel' ? 'cancelled' : 'failed');
-            $state = software_subscription_lifecycle_review($event, $gatewayId);
+            $state = software_subscription_lifecycle_review($event, $gatewayId, 'fixture-' . $sub['invoice_id'] . ($action === 'cancel' ? '-cancel' : '-failure'));
             $retained = one('SELECT expires_at FROM ' . table('software_entitlements') . ' WHERE license_id=?', [$sub['license_id']]);
             if ($retained['expires_at'] !== $sub['expires_at']) throw new RuntimeException('Billing event changed paid-through access.');
             $result = ['state' => $state];
+        } elseif ($action === 'manual-revoke' || $action === 'manual-restore') {
+            $result = software_grant_lifecycle_transition((int)$sub['license_id'], $action === 'manual-revoke' ? 'revoke' : 'restore',
+                'Disposable owner override of the recurring license', 1, $password);
         } elseif ($action === 'expire') {
             // Move the fixture clock boundary without changing subscription or license status.
             $expiry = gmdate('Y-m-d H:i:s', time() - 3600);
@@ -199,14 +207,29 @@ switch ($action) {
             }
             $result = ['state' => 'expired'];
         } else {
+            query('DELETE FROM ' . table('rate_limits')); // Independent payment recovery phase in disposable CI.
             $invoice = (int)$sub['invoice_id'];
             $tx = (string)(410000 + $invoice);
             $details = disposable_capture($invoice, $gatewayId, $tx);
+            if ($action === 'renewal-wrong-amount') {
+                $details['transaction']['authAmount'] = '14.99';
+                try {
+                    software_subscription_settle($details, $tx);
+                } catch (RuntimeException $failure) {
+                    if ($failure->getMessage() !== 'Subscription owner, invoice or payment amount disagrees with gateway.') throw $failure;
+                    $result = ['state' => 'wrong_amount'];
+                    break;
+                }
+                throw new RuntimeException('A payment for the wrong amount was accepted.');
+            }
             $state = software_subscription_settle($details, $tx);
-            $updated = one('SELECT s.status,e.expires_at,e.updates_until FROM ' . table('software_subscriptions')
+            $updated = one('SELECT s.status,s.billing_access_hold,e.expires_at,e.updates_until FROM ' . table('software_subscriptions')
                 . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id WHERE s.id=? AND e.license_id=?',
                 [$sub['id'], $sub['license_id']]);
-            if ($state !== 'renewal_recorded' || !$updated || $updated['status'] !== 'active'
+            $manual = $action === 'renewal-manually-revoked';
+            $expectedStatus = $manual ? 'review' : ($sub['status'] === 'cancelled' ? 'cancelled' : 'active');
+            if ($state !== ($manual ? 'renewal_recorded_review' : 'renewal_recorded') || !$updated || $updated['status'] !== $expectedStatus
+                || (int)$updated['billing_access_hold'] !== 0
                 || $updated['expires_at'] <= $now || $updated['expires_at'] !== $updated['updates_until']
                 || software_subscription_settle($details, $tx) !== 'replay') {
                 throw new RuntimeException('Renewal or idempotent replay did not preserve and extend the original grant.');
