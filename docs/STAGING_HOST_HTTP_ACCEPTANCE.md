@@ -48,6 +48,16 @@ Do not enable production customer payments or adult content because this audit p
 
 ## Offline regression
 
+For an Nginx staging site such as FPanel, the repository includes
+`examples/nginx/staging-php-location.conf` as the index-only PHP location.
+Use the existing socket for the staged site's PHP-FPM pool. Preserve the site's
+TLS, root, ACME and hidden-file rules. Validate the edited configuration before
+reloading, then run the HTTPS staging checks against the authorized hostname.
+`python3 tests/nginx_preinstall_smoke.py` exercises the example with disposable
+Nginx and PHP-FPM containers on loopback. It checks the preinstall redirect and
+installer, static CSS, ACME routing and direct script/metadata refusal. Actual
+FPanel configuration, HTTPS, licensing and VPS acceptance are separate steps.
+
 ```sh
 python3 tests/staging_host_audit_tests.py
 ```
