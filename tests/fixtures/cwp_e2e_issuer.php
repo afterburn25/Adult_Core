@@ -230,7 +230,7 @@ switch ($action) {
                 throw new RuntimeException('The first recurring capture did not fulfill the exact paid term.');
             }
             $result = ['key' => $paid['license_key']];
-            if ($newSubscription) $result += ['license_id' => (int)$paid['id'],
+            if ($newSubscription) $result += ['license_id' => (int)$paid['id'], 'subscription_id' => $gatewayId,
                 'cents' => (int)$paid['amount_cents'], 'seats' => (int)$paid['max_installations']];
             break;
         }

@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+import hmac
 import http.client
 from html.parser import HTMLParser
 from http.cookies import SimpleCookie
@@ -43,6 +44,8 @@ CATALOG_ADMIN = "/admin/index.php?view=catalog"
 SOFTWARE_PORTAL = "/portal/index.php?software=1"
 OWNER_PASSWORD = "Disposable Cajun Web owner password"
 CLIENT_PASSWORD = "Disposable Cajun Web customer password"
+ISSUER_PHP_RESTRICTIONS = ["-d", "allow_url_fopen=0", "-d",
+                           "disable_functions=curl_init,curl_exec,curl_multi_exec,mail,stream_socket_client,fsockopen,pfsockopen"]
 
 
 class AdminForms(HTMLParser):
@@ -141,10 +144,7 @@ def require(condition, failure):
 
 
 def php(script, args, key=""):
-    restrictions = []
-    if script == "cwp_e2e_issuer.php":
-        restrictions = ["-d", "allow_url_fopen=0", "-d",
-                        "disable_functions=curl_init,curl_exec,curl_multi_exec,mail,stream_socket_client,fsockopen,pfsockopen"]
+    restrictions = ISSUER_PHP_RESTRICTIONS if script == "cwp_e2e_issuer.php" else []
     completed = subprocess.run(
         ["php", "-d", "zend.exception_ignore_args=1", "-d", "display_errors=0", *restrictions,
          str(FIXTURES / script), *map(str, args)],
@@ -182,6 +182,8 @@ def server(site, port, log, runtime=False):
     if runtime:
         # The runtime must consume the fresh signed receipt, with no outbound issuer transport.
         args += ["-d", "allow_url_fopen=0"]
+    else:
+        args += ISSUER_PHP_RESTRICTIONS
     args += ["-S", f"127.0.0.1:{port}", "-t", "public" if runtime else "."]
     if runtime:
         args.append("public/router.php")
@@ -216,7 +218,9 @@ def prepare_issuer(checkout, storage):
     config_path = site / "config.php"
     fd = os.open(config_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w") as config_file:
-        config_file.write(f"<?php return json_decode(base64_decode('{data}'), true, 8, JSON_THROW_ON_ERROR);\n")
+        config_file.write("<?php\n"
+                          "if (!defined('CWP_SOFTWARE_PRODUCTION_PAYMENTS')) define('CWP_SOFTWARE_PRODUCTION_PAYMENTS', true);\n"
+                          f"return json_decode(base64_decode('{data}'), true, 8, JSON_THROW_ON_ERROR);\n")
     return config_path
 
 
@@ -348,6 +352,22 @@ def verify_new_software_owner_issue(sku, domain, release_id):
     print("PASS real Cajun owner release approval and reviewed website license issuance for a new software family", flush=True)
 
 
+def send_subscription_notice(subscription_id, event, valid_signature):
+    payload = json.dumps({"eventType": f"net.authorize.customer.subscription.{event}",
+                          "notificationId": f"disposable-http-{event}-{subscription_id}",
+                          "eventDate": "2026-07-02T12:00:00.123Z",
+                          "payload": {"entityName": "subscription", "id": subscription_id}}).encode()
+    signature = hmac.new(bytes.fromhex("b" * 128), payload, "sha512").hexdigest()
+    connection = http.client.HTTPConnection("127.0.0.1", ISSUER_PORT, timeout=5)
+    try:
+        connection.request("POST", "/api/software-webhook.php", body=payload if valid_signature else payload + b" ",
+                           headers={"Content-Type": "application/json", "X-ANET-Signature": f"sha512={signature}"})
+        response = connection.getresponse()
+        return response.status, response.read(100)
+    finally:
+        connection.close()
+
+
 def verify_new_software_purchases(issuer_site, family, domain, asset_id, package):
     buyer = FixtureSession()
     buyer.login(SOFTWARE_PORTAL, "buyer@example.test", CLIENT_PASSWORD)
@@ -393,8 +413,13 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         require(status == 200 and buyer.content_type == "application/zip" and downloaded == package,
                 "The qualified buyer did not receive the exact registered archive")
         portal_status("Active")
-        require(issuer("failed-payment")["state"] == "subscription_payment_failed",
-                f"{suffix} subscription did not record its failed payment")
+        event = "failed" if suffix == "BASE-MONTH" else "suspended"
+        subscription_id = grant["subscription_id"]
+        require(send_subscription_notice(subscription_id, event, False) == (403, b"Invalid notification"),
+                f"{suffix} webhook accepted a notification with an invalid signature")
+        authorized(key, True)
+        require(send_subscription_notice(subscription_id, event, True) == (200, b"Accepted"),
+                f"{suffix} webhook did not accept the signed {event} notification")
         authorized(key, False)
         status, _ = buyer.request(download, binary=True)
         require(status == 404, "A paid license on a failed-payment hold could download its package")
@@ -408,9 +433,13 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         status, downloaded = buyer.request(download, binary=True)
         require(status == 200 and downloaded == package, "Verified recovery did not restore the original package download")
         portal_status("Active")
+        require(send_subscription_notice(subscription_id, event, True) == (200, b"Accepted"),
+                f"{suffix} webhook did not acknowledge a duplicate notification")
+        authorized(key, True)
     print("PASS monthly and annual purchases for the new software preserve edition rules and recover the original key", flush=True)
     print("PASS failed first payments issued no license and verified capture issued exactly one grant for each new subscription", flush=True)
     print("PASS real Cajun customer download permission and exact shared ZIP through failed payment and verified recovery", flush=True)
+    print("PASS real Cajun webhook accepts authenticated failed and suspended events and ignores repeats after recovery", flush=True)
 
 
 def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):
