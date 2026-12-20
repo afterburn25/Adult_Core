@@ -236,6 +236,7 @@ def verify_new_software(issuer_site):
             require(status == 200 and json.loads(body).get("authorized") is allowed, f"{sku}: unexpected {control} verdict")
     print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
     verify_new_software_owner_issue(family + "-PLUS-YEAR", "owner-" + domain, product["release_id"])
+    verify_new_software_purchases(issuer_site, family, "paid-" + domain)
 
 
 def verify_new_software_owner_issue(sku, domain, release_id):
@@ -276,6 +277,33 @@ def verify_new_software_owner_issue(sku, domain, release_id):
         require(status == 200 and json.loads(body).get("authorized") is allowed,
                 "The owner-issued key did not enforce the selected website domain")
     print("PASS real Cajun owner release approval and reviewed website license issuance for a new software family", flush=True)
+
+
+def verify_new_software_purchases(issuer_site, family, domain):
+    for suffix, seats, cents in (("BASE-MONTH", 1, 900), ("PLUS-YEAR", 2, 9000)):
+        sku = family + "-" + suffix
+
+        def issuer(action):
+            return php("cwp_e2e_issuer.php", [action, issuer_site, sku, domain])
+
+        def authorized(key, expected):
+            status, body = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091",
+                                   {"license_key": key, "domain": domain, "product_id": sku})
+            require(status == 200 and json.loads(body).get("authorized") is expected,
+                    f"{suffix} purchase did not enforce its current payment status")
+
+        grant = issuer("generic-order")
+        key = grant["key"]
+        require(len(key) >= 8 and grant["seats"] == seats and grant["cents"] == cents,
+                f"{suffix} checkout did not retain the selected edition and price")
+        authorized(key, True)
+        require(issuer("failed-payment")["state"] == "subscription_payment_failed",
+                f"{suffix} subscription did not record its failed payment")
+        authorized(key, False)
+        require(issuer("renewal")["state"] == "renewal_recorded",
+                f"{suffix} subscription did not settle its verified renewal")
+        authorized(key, True)
+    print("PASS monthly and annual purchases for the new software preserve edition rules and recover the original key", flush=True)
 
 
 def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):

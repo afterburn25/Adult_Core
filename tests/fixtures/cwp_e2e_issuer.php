@@ -19,7 +19,9 @@ $terms = [
 ];
 $newFamily = $action === 'generic-onboard' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
 $newOffer = $action === 'generic-issue' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)(-MONTH|-YEAR)?$/D', $sku);
-if ((!isset($terms[$sku]) && !$newFamily && !$newOffer) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
+$newSubscription = in_array($action, ['generic-order', 'failed-payment', 'renewal'], true)
+    && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)-(MONTH|YEAR)$/D', $sku, $newSubscriptionParts);
+if ((!isset($terms[$sku]) && !$newFamily && !$newOffer && !$newSubscription) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
     throw new RuntimeException('Unexpected disposable catalog identity.');
 }
 umask(0077);
@@ -67,13 +69,14 @@ $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => '127.0.0.1:18091',
 $_SERVER['DOCUMENT_ROOT'] = CWP_ROOT;
 start_session();
 $_SESSION = ['uid' => 1, 'auth_version' => str_repeat('a', 32), 'login_at' => time(), 'last_activity' => time()];
-$term = $terms[$sku] ?? null;
+$term = $newSubscription ? strtolower($newSubscriptionParts[2]) : ($terms[$sku] ?? null);
 $addOn = $sku === 'SOFTWARE-ADULT-CORE-MODULE-E2E';
 
-function disposable_capture(int $invoice, string $subscription, string $id, string $submitted): array
+function disposable_capture(int $invoice, string $subscription, string $id, string $submitted, int $cents): array
 {
     return ['messages' => ['resultCode' => 'Ok'], 'transaction' => [
-        'transId' => $id, 'transactionStatus' => 'settledSuccessfully', 'authAmount' => '15.00', 'submitTimeUTC' => $submitted,
+        'transId' => $id, 'transactionStatus' => 'settledSuccessfully',
+        'authAmount' => number_format($cents / 100, 2, '.', ''), 'submitTimeUTC' => $submitted,
         'subscription' => ['id' => $subscription], 'order' => ['invoiceNumber' => 'CWP-' . $invoice],
     ]];
 }
@@ -113,6 +116,7 @@ switch ($action) {
             'signature_key' => str_repeat('b', 128), 'public_client_key' => 'disposable-only'], $password);
         $result = ['prepared' => software_commerce_ready()];
         break;
+    case 'generic-order':
     case 'issue':
         // Each product scenario begins with its own disposable rate window.
         query('DELETE FROM ' . table('rate_limits'));
@@ -120,17 +124,36 @@ switch ($action) {
             'status' => 'draft', 'term' => $term, 'currency' => 'USD', 'amount' => '15.00', 'setup' => '0.00',
             'cost' => '', 'provider_ref' => '', 'summary' => 'Disposable product for cross-project testing',
             'features' => '', 'terms' => 'No real purchase or merchant activity', 'sort_order' => '0'];
-        $product = catalog_save(0, 0, $catalog);
-        if ((int)software_product_policy($product)['revision'] !== 1) {
+        $cents = 1500;
+        $revision = 1;
+        if ($newSubscription) {
+            require_once CWP_CODE_ROOT . '/app/licenses/software_product_model.php';
+            $draft = one('SELECT id,title,summary,features,sort_order,amount_cents,revision,status,term FROM '
+                . table('catalog_products') . ' WHERE sku=?', [$sku]);
+            $release = software_product_model_release_asset($sku);
+            if (!$draft || $draft['status'] !== 'draft' || $draft['term'] !== $term || !$release) {
+                throw new RuntimeException('Expected the exact reviewed offer and customer-visible release for the new software.');
+            }
+            $product = (int)$draft['id'];
+            $revision = (int)$draft['revision'];
+            $cents = (int)$draft['amount_cents'];
+            foreach (['title', 'summary', 'features', 'sort_order'] as $field) $catalog[$field] = (string)$draft[$field];
+            $catalog['amount'] = number_format($cents / 100, 2, '.', '');
+        } else {
+            $product = catalog_save(0, 0, $catalog);
+        }
+        $policyRevision = (int)software_product_policy($product)['revision'];
+        if ($policyRevision < 1 || (!$newSubscription && $policyRevision !== 1)) {
             throw new RuntimeException('The issuer did not create its catalog policy.');
         }
         if ($term !== 'once' || $addOn) {
             $catalog['status'] = 'published';
-            catalog_save($product, 1, $catalog);
+            catalog_save($product, $revision, $catalog);
             $_SESSION['client_id'] = 1;
             $_SESSION['client_auth'] = str_repeat('b', 32);
             $_SESSION['client_last'] = $_SESSION['client_login'] = time();
-            $invoice = software_order_place(['id' => 1], $product, 2, 1, $domain, hash('sha256', $sku), !$addOn, 1);
+            $invoice = software_order_place(['id' => 1], $product, $revision + 1, 1, $domain,
+                hash('sha256', $sku), !$addOn, $policyRevision);
             if ($addOn) {
                 $cents = software_charge_prepare($invoice, 1, hash('sha256', 'fixture-charge:' . $sku));
                 $tx = (string)(510000 + $invoice);
@@ -155,16 +178,17 @@ switch ($action) {
             $months = $term === 'year' ? 12 : 1;
             $gatewayId = (string)(200000 + $invoice);
             query('INSERT INTO ' . table('software_subscriptions') . ' (invoice_id,client_id,interval_months,amount_cents,status,consented_at,created_at) VALUES (?,?,?,?,?,?,?)',
-                [$invoice, 1, $months, 1500, 'creating', $now, $now]);
+                [$invoice, 1, $months, $cents, 'creating', $now, $now]);
             if (software_subscription_enroll_finalize($invoice, $gatewayId, 'pending_first_payment') !== 'pending_first_payment'
                 || one('SELECT license_id FROM ' . table('software_entitlements') . ' WHERE invoice_id=?', [$invoice]) !== null) {
                 throw new RuntimeException('Enrollment must not grant access before payment.');
             }
             $tx = (string)(310000 + $invoice);
-            if (software_subscription_settle(disposable_capture($invoice, $gatewayId, $tx, '2026-06-30T12:00:00Z'), $tx) !== 'first_payment_recorded') {
+            $details = disposable_capture($invoice, $gatewayId, $tx, '2026-06-30T12:00:00Z', $cents);
+            if (software_subscription_settle($details, $tx) !== 'first_payment_recorded') {
                 throw new RuntimeException('Synthetic first capture did not settle through the issuer.');
             }
-            $paid = one('SELECT l.license_key,e.expires_at,s.interval_months,s.status FROM ' . table('software_entitlements')
+            $paid = one('SELECT l.license_key,e.expires_at,e.max_installations,s.amount_cents,s.interval_months,s.status FROM ' . table('software_entitlements')
                 . ' e JOIN ' . table('website_licenses') . ' l ON l.id=e.license_id JOIN ' . table('software_subscriptions')
                 . ' s ON s.invoice_id=e.invoice_id WHERE e.invoice_id=? AND l.product_id=?', [$invoice, $sku]);
             if (!$paid || (int)$paid['interval_months'] !== $months || $paid['status'] !== 'active'
@@ -172,6 +196,7 @@ switch ($action) {
                 throw new RuntimeException('The first recurring capture did not fulfill the exact paid term.');
             }
             $result = ['key' => $paid['license_key']];
+            if ($newSubscription) $result += ['cents' => (int)$paid['amount_cents'], 'seats' => (int)$paid['max_installations']];
             break;
         }
         db()->beginTransaction();
@@ -213,7 +238,7 @@ switch ($action) {
     case 'manual-revoke':
     case 'manual-restore':
         if ($term === 'once') throw new RuntimeException('No recurring billing exists for this license.');
-        $sub = one('SELECT s.id,s.invoice_id,s.gateway_subscription_id,s.status,e.license_id,e.expires_at FROM ' . table('software_subscriptions')
+        $sub = one('SELECT s.id,s.invoice_id,s.gateway_subscription_id,s.status,s.amount_cents,e.license_id,e.expires_at FROM ' . table('software_subscriptions')
             . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id JOIN '
             . table('website_licenses') . ' l ON l.id=e.license_id WHERE l.product_id=? AND s.client_id=1', [$sku]);
         if (!$sub || !$sub['gateway_subscription_id']) throw new RuntimeException('Recurring test subscription is missing.');
@@ -263,7 +288,8 @@ switch ($action) {
             $invoice = (int)$sub['invoice_id'];
             $delayed = $action === 'delayed-payment';
             $tx = (string)(($delayed ? 420000 : 410000) + $invoice);
-            $details = disposable_capture($invoice, $gatewayId, $tx, $delayed ? '2026-07-01T12:00:00Z' : '2026-07-03T12:00:00Z');
+            $details = disposable_capture($invoice, $gatewayId, $tx,
+                $delayed ? '2026-07-01T12:00:00Z' : '2026-07-03T12:00:00Z', (int)$sub['amount_cents']);
             if ($action === 'renewal-wrong-amount') {
                 $details['transaction']['authAmount'] = '14.99';
                 try {
