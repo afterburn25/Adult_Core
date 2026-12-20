@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdultCore\Website;
 
 use AdultCore\Design\DesignImages;
+use AdultCore\Design\DesignImageReferenceLocks;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -42,11 +43,12 @@ final class PublicCatalogs
     public function saveDraft(int $actorId,string $section,int $expectedRevision,array $items):int
     {
         $this->requireManager($actorId);$section=self::section($section);
-        $items=self::canonicalItems($items,true,true);$items=$this->bindAssets($items);
+        $items=self::canonicalItems($items,true,true);
         $this->pdo->beginTransaction();
         try{
             $row=$this->row($section,true);
             if((int)$row['revision']!==$expectedRevision)throw new RuntimeException('Public catalog draft changed; reload before saving.');
+            $items=$this->bindAssets($items);
             $next=$expectedRevision+1;
             $q=$this->pdo->prepare('UPDATE ac_public_catalogs SET revision=?,draft_json=?,updated_at=UTC_TIMESTAMP()
                 WHERE section_key=? AND revision=?');
@@ -171,6 +173,7 @@ final class PublicCatalogs
     /** @param list<array<string,mixed>> $items */
     private function requireAssets(array $items):void
     {
+        $this->lockPreviewAssets($items);
         foreach($items as $item){
             $id=$item['preview_asset_id'];if($id===null)continue;$asset=$this->asset($id,true);
             if(!is_array($asset)||!is_string($item['preview_asset_sha256'])
@@ -183,12 +186,19 @@ final class PublicCatalogs
     /** @param list<array<string,mixed>> $items @return list<array<string,mixed>> */
     private function bindAssets(array $items):array
     {
+        $this->lockPreviewAssets($items);
         foreach($items as &$item){
             $id=$item['preview_asset_id'];if($id===null){$item['preview_asset_sha256']=null;continue;}
             $asset=$this->asset($id,true);
             if(!is_array($asset))throw new RuntimeException('Choose only approved public-safe catalog preview images.');
             $item['preview_asset_sha256']=$asset['sha256'];
         }unset($item);return $items;
+    }
+
+    private function lockPreviewAssets(array $items): void
+    {
+        $ids = array_values(array_filter(array_column($items, 'preview_asset_id'), 'is_int'));
+        DesignImageReferenceLocks::require($this->pdo, $ids, true);
     }
 
     /** @return null|array{id:int,filename:string,mime:string,byte_size:int,sha256:string} */
@@ -233,6 +243,19 @@ final class PublicCatalogs
             FROM ac_public_catalogs WHERE section_key=?'.($lock?' FOR UPDATE':''));$q->execute([$section]);
         $row=$q->fetch(PDO::FETCH_ASSOC);if(!is_array($row))throw new RuntimeException('Public catalog record is unavailable.');
         self::assertPublicationTuple($row);return $row;
+    }
+
+    /** @return array{drafts:list<?int>,publications:list<?int>} */
+    public static function retainedPreviewIds(array $row): array
+    {
+        self::assertPublicationTuple($row);
+        if (!is_string($row['draft_json'] ?? null)) {
+            throw new RuntimeException('Public catalog draft is unavailable.');
+        }
+        return [
+            'drafts' => array_column(self::decode($row['draft_json'], 'draft'), 'preview_asset_id'),
+            'publications' => array_column(self::decodeNullable($row['published_json']), 'preview_asset_id'),
+        ];
     }
 
     /** @param array<string,mixed> $row */

@@ -8,6 +8,11 @@
 - Opening the license recovery page or rendering a refused check reads the signed local receipt. An approved manual check makes one issuer request.
 - Core license refresh, replacement and rollback share the private atomic writer. They verify the temporary file and destination before publishing a license record or signed cache.
 
+## Unreleased — Design Image reference checking
+
+- The live editor can rename saved sections and templates, download portable templates and import portable JSON without leaving the page editor.
+- The live editor checks saved catalog and teaser drafts and published snapshots for Design Image references alongside layouts, themes and other retained records.
+
 ## Unreleased — unified live editor theme artwork
 
 - Mounted real rendered Professional Theme background and creator layers in the authenticated front-end editor with bidirectional canvas/layer selection and contextual responsive controls.

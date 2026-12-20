@@ -11,6 +11,11 @@ use AdultCore\Backup\BackupVault;
 use AdultCore\Release\SourceHttpRequestLock;
 use AdultCore\Database\Schema;
 use AdultCore\Database\Connection;
+use AdultCore\Design\DesignImageRetirement;
+use AdultCore\Design\DesignImageRetirementJournal;
+use AdultCore\Design\DesignImageRetirementJournalSchema;
+use AdultCore\Design\DesignImageUsage;
+use AdultCore\Design\DesignRepository;
 use AdultCore\Installer\InstallService;
 use AdultCore\Installer\InstallationGate;
 use AdultCore\Licensing\CajunWebClient;
@@ -22,6 +27,7 @@ use AdultCore\Website\SiteIdentitySchema;
 use AdultCore\Website\SiteIdentity;
 use AdultCore\Website\PageRepository;
 use AdultCore\Website\PublicCatalogs;
+use AdultCore\Website\PublicTeasers;
 use AdultCore\Member\MemberSchema;
 use AdultCore\Member\MemberEmailSchema;
 use AdultCore\Member\PasswordRecoverySchema;
@@ -533,7 +539,7 @@ try{
     $beforeMemberGeneration=(new PasswordRecovery($pdo))->generation($memberId);
     verifyRecovery(count($beforeMemberAudit)===2 && $beforeMemberGeneration===2,
         'Member account safety audit and two session invalidations exist before backup');
-    mkdir($src.'/storage/design-assets');
+    mkdir($src.'/storage/design-assets',0700);
     $asset='\x89PNG\r\n\x1a\n'.random_bytes(300000); // binary-safe data preservation, not a public image
     file_put_contents($src.'/storage/design-assets/creator.png',$asset);
     $catalogAsset=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',true);
@@ -576,6 +582,110 @@ try{
     $seoDraft['social_description']='A later private SEO edit that must remain separate from the published recovery snapshot.';
     $pageSeo->saveDraft($ownerId,$homePageId,2,$seoDraft);
     $beforeSeoState=$pageSeo->state($ownerId,$homePageId);
+    $teasers = new PublicTeasers($src, $pdo);
+    $teaserItems = [[
+        'title' => PublicTeasers::TITLE_OPTIONS[0],
+        'summary' => PublicTeasers::SUMMARY_OPTIONS[0],
+        'preview_asset_id' => $catalogAssetId,
+        'preview_asset_sha256' => null,
+    ]];
+    $teaserRevision = $teasers->saveDraft($ownerId, 'updates', 0, $teaserItems);
+    $teasers->publish($ownerId, 'updates', $teaserRevision, PublicTeasers::PUBLISH_CONFIRMATION);
+    $publicPreviews = ['catalog_drafts' => 2, 'catalog_publications' => 2, 'teaser_drafts' => 1, 'teaser_publications' => 1];
+    $usage = (new DesignImageUsage($pdo))->inspect($catalogAssetId);
+    verifyRecovery($usage['complete'] && array_intersect_key($usage['counts'], $publicPreviews) === $publicPreviews,
+        'Installed inventory counts separate retained catalog and teaser drafts and publications');
+
+    // Apply the registered additive schema before exercising retained records.
+    DesignImageRetirementJournalSchema::migrate($pdo);
+    $retirement = new DesignImageRetirement($pdo, $src);
+    try {
+        $retirement->retire($catalogAssetId);
+        throw new RuntimeException('Retirement unexpectedly accepted a public preview.');
+    } catch (RuntimeException $error) {
+        if (!str_contains($error->getMessage(), 'no saved references')) throw $error;
+    }
+    $journal = new DesignImageRetirementJournal($pdo, $src);
+    verifyRecovery($journal->latest($catalogAssetId) === null && !$pdo->inTransaction(),
+        'Retirement refuses the public preview without changing its journal');
+
+    $retiredFilename = str_repeat('e', 40) . '.png';
+    $retiredPath = '/storage/design-assets/' . $retiredFilename;
+    file_put_contents($src . $retiredPath, $catalogAsset);
+    chmod($src . $retiredPath, 0600);
+    $pdo->prepare("INSERT INTO ac_design_assets (filename,mime,byte_size,public_ok,created_at)
+        VALUES (?,'image/png',?,1,UTC_TIMESTAMP())")->execute([$retiredFilename, strlen($catalogAsset)]);
+    $retiredId = (int) $pdo->lastInsertId();
+    $interruptRetirement = static function (string $operation, string $phase) use ($src, $retiredId, $pdo): void {
+        $child = proc_open([
+            PHP_BINARY, __DIR__ . '/fixtures/design_image_retirement_interruption.php',
+            $src, $operation, $phase, (string) $retiredId,
+        ], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+        if (!is_resource($child)) {
+            throw new RuntimeException('Could not start retirement interruption fixture.');
+        }
+        $terminated = false;
+        try {
+            stream_set_timeout($pipes[1], 15);
+            if (fgets($pipes[1]) !== "retirement-commit-boundary\n" || !proc_get_status($child)['running']) {
+                throw new RuntimeException('Retirement worker missed the requested commit boundary.');
+            }
+            $terminated = proc_terminate($child, 9);
+            if (!$terminated) {
+                throw new RuntimeException('Could not stop retirement worker at the commit boundary.');
+            }
+        } finally {
+            if (!$terminated) proc_terminate($child, 9);
+            fclose($pipes[0]);
+            fclose($pipes[1]);
+            proc_close($child);
+        }
+
+        // A locking read waits for the terminated worker's database
+        // transaction to release the asset row or its missing key range.
+        $pdo->beginTransaction();
+        try {
+            $q = $pdo->prepare('SELECT id FROM ac_design_assets WHERE id=? FOR UPDATE');
+            $q->execute([$retiredId]);
+            $q->closeCursor();
+        } finally {
+            $pdo->rollBack();
+        }
+    };
+    $images = new DesignRepository($pdo);
+    $originalImage = $images->asset($retiredId);
+    $interruptRetirement('retire', 'before');
+    verifyRecovery(is_array($originalImage) && $images->asset($retiredId) === $originalImage
+        && $journal->latest($retiredId) === null,
+        'Interrupted retirement before commit preserves the original active row and leaves no journal entry');
+    $interruptRetirement('retire', 'after');
+    $committedRetirement = $journal->latest($retiredId);
+    verifyRecovery($images->asset($retiredId) === null && $committedRetirement['cycle'] === 1
+        && $committedRetirement['restored_at'] === null
+        && $retirement->inspectRecovery($retiredId)['status'] === 'retired_bytes_retained',
+        'Interrupted retirement after commit preserves the complete unresolved cycle and private bytes');
+    $interruptRetirement('restore', 'before');
+    verifyRecovery($images->asset($retiredId) === null && $journal->latest($retiredId) === $committedRetirement,
+        'Interrupted restoration before commit leaves the original cycle open without reactivating the image');
+    $interruptRetirement('restore', 'after');
+    $committedRestore = $journal->latest($retiredId);
+    verifyRecovery($committedRestore['cycle'] === 1 && $committedRestore['restored_at'] !== null
+        && $committedRestore['record'] === $committedRetirement['record']
+        && $retirement->inspectRecovery($retiredId)['status'] === 'active_matches_private_record'
+        && file_get_contents($src . $retiredPath) === $catalogAsset,
+        'Interrupted restoration after commit retains the same private identity and closes only the original cycle');
+    $retirement->retire($retiredId);
+    $readRetirementRows = static function () use ($pdo, $retiredId): array {
+        $q = $pdo->prepare('SELECT cycle,record_json,created_at,restored_at
+            FROM ac_design_image_retirements WHERE asset_id=? ORDER BY cycle');
+        $q->execute([$retiredId]);
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    };
+    $beforeRetirementRows = $readRetirementRows();
+    verifyRecovery(count($beforeRetirementRows) === 2
+        && $beforeRetirementRows[0]['restored_at'] !== null && $beforeRetirementRows[1]['restored_at'] === null,
+        'Archive source has one closed cycle and one unresolved retirement');
+
     mkdir($src.'/storage/private-media');file_put_contents($src.'/storage/private-media/private.dat',random_bytes(320000));
     mkdir($src.'/storage/sessions');file_put_contents($src.'/storage/sessions/session-a','secret cookie');
     file_put_contents($src.'/storage/.admin-login-ip-abc','[123]');
@@ -959,7 +1069,7 @@ try{
     verifyRecovery($restoredFeedback===$beforeFeedback,
         'Both historical private review feedback decisions survive encrypted restore exactly');
     verifyRecovery((new EmailConfirmations($pdo))->verified($memberId)
-        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1','m46_public_page_seo_v1')")->fetchColumn()===27,
+        && (int)$pdo->query("SELECT COUNT(*) FROM ac_schema_migrations WHERE version IN ('m13_local_creator_workspace_v1','m14_creator_text_review_v1','m15_creator_feedback_history_v1','m23_creator_private_media_intake_v1','m24_creator_takedown_cases_v1','m25_signed_media_scan_publication_v1','m26_creator_private_video_intake_v1','m27_creator_video_job_claims_v1','m28_creator_video_processing_results_v1','m29_creator_video_scan_review_v1','m30_creator_video_delivery_registration_v1','m31_creator_evidence_retention_holds_v1','m32_creator_gallery_presentation_v1','m33_creator_takedown_notice_appeal_v1','m34_performer_consent_media_scope_v1','m35_verified_billing_lifecycle_v1','m36_staff_mfa_password_recovery_v1','m37_member_favorites_collections_v1','m38_member_viewing_history_v1','m39_member_onsite_notifications_v1','m40_theme_customization_persistence_v1','m41_content_scheduled_publication_v1','m42_global_navigation_builder_v1','m43_public_membership_snapshot_v1','m44_public_teaser_snapshots_v1','m45_public_catalog_snapshots_v1','m46_public_page_seo_v1','m47_design_image_retirement_journal_v1')")->fetchColumn()===28,
         'Local creator account confirmation and additive planning/media/takedown/scan migration markers survived restore');
     $afterMemberSaved=[
         'favorites'=>$pdo->query('SELECT user_id,content_id,created_at FROM ac_member_favorites ORDER BY user_id,content_id')
@@ -1056,6 +1166,23 @@ try{
     verifyRecovery($pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn()==='lite','Edition retained');
     verifyRecovery($pdo->query("SELECT password_hash FROM ac_users WHERE email='owner@example.test'")->fetchColumn()===$originalMfaHash,'Password hash retained');
     verifyRecovery(file_get_contents($dst.'/storage/design-assets/creator.png')===$asset,'Design images recover byte-identically');
+    $recoveredRetirement = new DesignImageRetirement($pdo, $dst);
+    DesignImageRetirementJournalSchema::verifyForward($pdo);
+    verifyRecovery($readRetirementRows() === $beforeRetirementRows
+        && (new DesignRepository($pdo))->asset($retiredId) === null
+        && file_get_contents($dst . $retiredPath) === $catalogAsset
+        && $recoveredRetirement->inspectRecovery($retiredId)['status'] === 'retired_bytes_retained',
+        'Encrypted recovery preserves numbered cycles and exact private bytes without reactivating the retired image');
+    try {
+        $recoveredRetirement->restore($retiredId, 1);
+        throw new RuntimeException('Stale retirement replay unexpectedly succeeded.');
+    } catch (RuntimeException $error) {
+        if (!str_contains($error->getMessage(), 'stale or already restored')) throw $error;
+    }
+    $restoredImage = $recoveredRetirement->restore($retiredId, 2);
+    verifyRecovery($restoredImage === ['asset_id' => $retiredId, 'status' => 'restored_private', 'public_ok' => false]
+        && $recoveredRetirement->inspectRecovery($retiredId)['status'] === 'active_matches_record',
+        'Only the unresolved recovered cycle can restore the original identity with private approval');
     verifyRecovery(hash_file('sha256',$src.'/storage/private-media/private.dat')===hash_file('sha256',$dst.'/storage/private-media/private.dat'),'Private content recovered byte-identically');
     verifyRecovery(file_get_contents($dst.'/storage/install-state.json')===$originalState,'Signed installation state retained');
     verifyRecovery(!is_dir($dst.'/storage/sessions')&&!file_exists($dst.'/storage/.admin-login-ip-abc'),'No sessions or rate counters restored');

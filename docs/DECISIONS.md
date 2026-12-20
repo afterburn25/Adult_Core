@@ -41,6 +41,16 @@ Replacement and console rollback keep both license locks and the signed pending
 marker through publication of the configuration and cache. The atomic writer
 checks temporary file custody and rejects a changed destination before rename.
 
+## Design Image reference check
+
+Live library controls reuse the existing private rename, export and import
+endpoints. Rename carries the name seen when the page loaded. Portable
+export strips local artwork bindings. Import reads a bounded UTF-8 JSON
+file and submits it to the existing repository validator. The browser
+does not apply the imported layout to the canvas.
+
+Catalog and teaser drafts and published snapshots retain references through their existing validators and reference locks. The manager's usage summary reports bounded counts and identifies an incomplete scan. A count never grants deletion or restoration authority.
+
 ## Decision: live structural editing mutates the existing validated document — 2026-12-07
 
 The main front-end editor must not introduce a second page model merely to support direct layout work. Its section, column and component operations therefore mutate the same bounded `VisualLayout` version-one document already owned by `VisualLayoutDrafts` or `PageVisualLayouts`. The browser may project that private document into the actual canvas and maintain transient selection/undo state, but `/admin/design?live=1` remains the only write boundary and `VisualLayout::validate()` remains authoritative on save.

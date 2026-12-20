@@ -13,7 +13,36 @@ use RuntimeException;
  */
 final class DesignImageRetirementJournal
 {
+    private const PAGE_SIZE = 24;
+
     public function __construct(private readonly PDO $pdo,private readonly string $root) {}
+
+    /** @return array{ids:list<int>,next_before:?int} */
+    public function imagePage(?int $before = null): array
+    {
+        if ($before !== null && $before < 1) {
+            throw new RuntimeException('Invalid retirement journal cursor.');
+        }
+        DesignImageRetirementJournalSchema::verifyForward($this->pdo);
+        $query = $this->pdo->prepare('SELECT DISTINCT asset_id FROM ac_design_image_retirements'
+            . ($before === null ? '' : ' WHERE asset_id < ?')
+            . ' ORDER BY asset_id DESC LIMIT ' . (self::PAGE_SIZE + 1));
+        $query->execute($before === null ? [] : [$before]);
+        $ids = [];
+        foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $value) {
+            $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!is_int($id)) {
+                throw new RuntimeException('Unreadable retirement journal identity.');
+            }
+            $ids[] = $id;
+        }
+        $nextBefore = null;
+        if (count($ids) > self::PAGE_SIZE) {
+            array_pop($ids);
+            $nextBefore = $ids[self::PAGE_SIZE - 1];
+        }
+        return ['ids' => $ids, 'next_before' => $nextBefore];
+    }
 
     public function recordObservation(int $id):array
     {
