@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: afterburn25/Cajun_Web
-          ref: 9a7166b1d74fd4f39d30b324e49560c5b24a86da
+          ref: 6331d5ea0f2ef8262f4ad0da0d716c46b82a5d4e
           persist-credentials: false
           path: cajun
       - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
@@ -116,6 +116,7 @@ jobs:
               assert hashlib.sha256(content).hexdigest() == receipt[f'{kind}_sha256'], filename
           print('PASS Cajun source proof syntax and exact receipt hashes')
           PY
+          python3 -B ../cajun/tests/release_127_upgrade_guards.py --report "$RUNNER_TEMP/cajun-release127-upgrade-guards.json"
           php ../cajun/tests/software_subscription_event_contract.php
           php -l tests/fixtures/cwp_e2e_issuer.php
           php -l tests/fixtures/cwp_e2e_consumer.php
