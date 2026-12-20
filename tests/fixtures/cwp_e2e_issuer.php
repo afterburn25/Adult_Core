@@ -60,8 +60,10 @@ if ($action === 'init') {
     query('INSERT INTO ' . table('users') . ' (name,email,password_hash,auth_version,created_at) VALUES (?,?,?,?,?)',
         ['Owner', 'owner@example.test', password_hash($password, PASSWORD_DEFAULT), str_repeat('a', 32), $now]);
     staff_seed_owner(1);
-    query('INSERT INTO ' . table('studio_clients') . ' (name,email,password_hash,auth_version,created_at) VALUES (?,?,?,?,?)',
-        ['Disposable buyer', 'buyer@example.test', 'disabled', str_repeat('b', 32), $now]);
+    $clientPassword = password_hash('Disposable Cajun Web customer password', PASSWORD_DEFAULT);
+    query('INSERT INTO ' . table('studio_clients') . ' (name,email,password_hash,auth_version,created_at) VALUES (?,?,?,?,?),(?,?,?,?,?)',
+        ['Disposable buyer', 'buyer@example.test', $clientPassword, str_repeat('b', 32), $now,
+            'Unlicensed fixture customer', 'unlicensed@example.test', $clientPassword, str_repeat('c', 32), $now]);
 }
 
 $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => '127.0.0.1:18091',
@@ -188,7 +190,7 @@ switch ($action) {
             if (software_subscription_settle($details, $tx) !== 'first_payment_recorded') {
                 throw new RuntimeException('Synthetic first capture did not settle through the issuer.');
             }
-            $paid = one('SELECT l.license_key,e.expires_at,e.max_installations,s.amount_cents,s.interval_months,s.status FROM ' . table('software_entitlements')
+            $paid = one('SELECT l.id,l.license_key,e.expires_at,e.max_installations,s.amount_cents,s.interval_months,s.status FROM ' . table('software_entitlements')
                 . ' e JOIN ' . table('website_licenses') . ' l ON l.id=e.license_id JOIN ' . table('software_subscriptions')
                 . ' s ON s.invoice_id=e.invoice_id WHERE e.invoice_id=? AND l.product_id=?', [$invoice, $sku]);
             if (!$paid || (int)$paid['interval_months'] !== $months || $paid['status'] !== 'active'
@@ -196,7 +198,8 @@ switch ($action) {
                 throw new RuntimeException('The first recurring capture did not fulfill the exact paid term.');
             }
             $result = ['key' => $paid['license_key']];
-            if ($newSubscription) $result += ['cents' => (int)$paid['amount_cents'], 'seats' => (int)$paid['max_installations']];
+            if ($newSubscription) $result += ['license_id' => (int)$paid['id'],
+                'cents' => (int)$paid['amount_cents'], 'seats' => (int)$paid['max_installations']];
             break;
         }
         db()->beginTransaction();

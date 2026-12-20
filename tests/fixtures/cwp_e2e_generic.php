@@ -25,7 +25,8 @@ function cwp_e2e_read_new_core(string $familySku): array
             $offers[] = $offer['sku'];
         }
     }
-    return ['offers' => $offers, 'packages' => count($group['packages']), 'release_id' => $group['releases'][0]['id']];
+    return ['offers' => $offers, 'packages' => count($group['packages']), 'release_id' => $group['releases'][0]['id'],
+        'asset_id' => $group['packages'][0]['asset_id']];
 }
 
 function cwp_e2e_issue_new_core_license(string $sku, string $domain): array

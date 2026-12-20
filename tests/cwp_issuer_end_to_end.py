@@ -40,7 +40,9 @@ ADD_ON = PREFIX + "MODULE-E2E"
 ISSUER_PORT = 18091
 LICENSE_ADMIN = "/admin/index.php?view=studio-licenses"
 CATALOG_ADMIN = "/admin/index.php?view=catalog"
+SOFTWARE_PORTAL = "/portal/index.php?software=1"
 OWNER_PASSWORD = "Disposable Cajun Web owner password"
+CLIENT_PASSWORD = "Disposable Cajun Web customer password"
 
 
 class AdminForms(HTMLParser):
@@ -73,12 +75,13 @@ class AdminForms(HTMLParser):
         return matching[0]
 
 
-class FixtureOwnerSession:
+class FixtureSession:
     def __init__(self):
         self.cookies = SimpleCookie()
         self.location = ""
+        self.content_type = ""
 
-    def request(self, path, fields=None, package=None):
+    def request(self, path, fields=None, package=None, binary=False):
         connection = http.client.HTTPConnection("127.0.0.1", ISSUER_PORT, timeout=8)
         headers = {"Cookie": "; ".join(f"{key}={value.value}" for key, value in self.cookies.items())}
         try:
@@ -99,20 +102,21 @@ class FixtureOwnerSession:
                 connection.request("POST", path, body=body, headers=headers)
             response = connection.getresponse()
             self.location = response.getheader("Location", "")
+            self.content_type = response.getheader("Content-Type", "")
             for name, value in response.getheaders():
                 if name.lower() == "set-cookie":
                     self.cookies.load(value)
-            return response.status, response.read(2_000_000).decode()
+            content = response.read(2_000_000)
+            return response.status, content if binary else content.decode()
         finally:
             connection.close()
 
-    def login(self):
-        login = "/admin/index.php?view=login"
-        status, page = self.request(login)
-        require(status == 200, f"Cajun owner sign-in form failed with HTTP {status}")
+    def login(self, path="/admin/index.php?view=login", email="owner@example.test", password=OWNER_PASSWORD):
+        status, page = self.request(path)
+        require(status == 200, f"Cajun sign-in form failed with HTTP {status}")
         fields = AdminForms(page).action("login")
-        status, _ = self.request(login, {**fields, "email": "owner@example.test", "password": OWNER_PASSWORD})
-        require(status in (302, 303), f"Cajun owner sign-in failed with HTTP {status}")
+        status, _ = self.request(path, {**fields, "email": email, "password": password})
+        require(status in (302, 303), f"Cajun sign-in failed with HTTP {status}")
 
     def license_page(self, query=""):
         return self.page(LICENSE_ADMIN + query)
@@ -234,7 +238,7 @@ def verify_new_software(issuer_site):
     expected = {f"{family}-{edition}{suffix}": (term, seats)
                 for edition, seats in (("BASE", 1), ("PLUS", 2))
                 for term, suffix in (("once", ""), ("month", "-MONTH"), ("year", "-YEAR"))}
-    verify_new_software_registration("Novel " + name.removeprefix("NOVEL-"))
+    package = verify_new_software_registration("Novel " + name.removeprefix("NOVEL-"))
     product = php("cwp_e2e_issuer.php", ["generic-catalog", issuer_site, family, domain])
     require(product.get("packages") == 1 and len(product["offers"]) == len(expected)
             and set(product["offers"]) == set(expected), "New software registration lost an edition, term, or shared package")
@@ -255,11 +259,11 @@ def verify_new_software(issuer_site):
             require(status == 200 and json.loads(body).get("authorized") is allowed, f"{sku}: unexpected {control} verdict")
     print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
     verify_new_software_owner_issue(family + "-PLUS-YEAR", "owner-" + domain, product["release_id"])
-    verify_new_software_purchases(issuer_site, family, "paid-" + domain)
+    verify_new_software_purchases(issuer_site, family, "paid-" + domain, product["asset_id"], package)
 
 
 def verify_new_software_registration(name):
-    owner = FixtureOwnerSession()
+    owner = FixtureSession()
     owner.login()
     setup = AdminForms(owner.page(CATALOG_ADMIN)).action("catalog_software_prepare")
     owner.submit(setup, path=CATALOG_ADMIN, confirm="1", owner_password=OWNER_PASSWORD)
@@ -301,10 +305,11 @@ def verify_new_software_registration(name):
     require("onboarding_variants=6" in urlsplit(owner.location).query,
             "The owner wizard did not confirm six created draft offers")
     print("PASS real Cajun owner registered new software and uploaded a reviewed shared package through the catalog wizard", flush=True)
+    return package.getvalue()
 
 
 def verify_new_software_owner_issue(sku, domain, release_id):
-    owner = FixtureOwnerSession()
+    owner = FixtureSession()
     owner.login()
     expiry = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M")
 
@@ -343,7 +348,11 @@ def verify_new_software_owner_issue(sku, domain, release_id):
     print("PASS real Cajun owner release approval and reviewed website license issuance for a new software family", flush=True)
 
 
-def verify_new_software_purchases(issuer_site, family, domain):
+def verify_new_software_purchases(issuer_site, family, domain, asset_id, package):
+    buyer = FixtureSession()
+    buyer.login(SOFTWARE_PORTAL, "buyer@example.test", CLIENT_PASSWORD)
+    unlicensed = FixtureSession()
+    unlicensed.login(SOFTWARE_PORTAL, "unlicensed@example.test", CLIENT_PASSWORD)
     for suffix, seats, cents in (("BASE-MONTH", 1, 900), ("PLUS-YEAR", 2, 9000)):
         sku = family + "-" + suffix
 
@@ -360,14 +369,31 @@ def verify_new_software_purchases(issuer_site, family, domain):
         key = grant["key"]
         require(len(key) >= 8 and grant["seats"] == seats and grant["cents"] == cents,
                 f"{suffix} checkout did not retain the selected edition and price")
+        download = f"/api/software-download.php?id={asset_id}&license={grant['license_id']}"
+        status, _ = FixtureSession().request(download, binary=True)
+        require(status == 403, "An unauthenticated request received a software download")
+        status, _ = unlicensed.request(download, binary=True)
+        require(status == 404, "An unrelated customer received a software download")
+        if suffix == "BASE-MONTH":
+            page = buyer.page(SOFTWARE_PORTAL)
+            require(download.replace("&", "&amp;") in page and "Download ZIP" in page,
+                    "The customer portal did not link the newly purchased shared package")
         authorized(key, True)
+        status, downloaded = buyer.request(download, binary=True)
+        require(status == 200 and buyer.content_type == "application/zip" and downloaded == package,
+                "The qualified buyer did not receive the exact registered archive")
         require(issuer("failed-payment")["state"] == "subscription_payment_failed",
                 f"{suffix} subscription did not record its failed payment")
         authorized(key, False)
+        status, _ = buyer.request(download, binary=True)
+        require(status == 404, "A paid license on a failed-payment hold could download its package")
         require(issuer("renewal")["state"] == "renewal_recorded",
                 f"{suffix} subscription did not settle its verified renewal")
         authorized(key, True)
+        status, downloaded = buyer.request(download, binary=True)
+        require(status == 200 and downloaded == package, "Verified recovery did not restore the original package download")
     print("PASS monthly and annual purchases for the new software preserve edition rules and recover the original key", flush=True)
+    print("PASS real Cajun customer download permission and exact shared ZIP through failed payment and verified recovery", flush=True)
 
 
 def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):
@@ -456,7 +482,7 @@ def verify_product(index, suffix, identity, issuer_site, directory):
         public(200)
         if term == "once":
             if suffix == "PRO":
-                owner = FixtureOwnerSession()
+                owner = FixtureSession()
                 owner.login()
                 license_id = issue("owner-license-id")["id"]
                 owner.transition(owner.license_page(), license_id, "suspend")
@@ -505,7 +531,7 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             public(503)
             manually_revoked = suffix == "PRO-YEAR"
             if manually_revoked:
-                owner = FixtureOwnerSession()
+                owner = FixtureSession()
                 owner.login()
                 license_id = issue("owner-license-id")["id"]
                 page = owner.license_page()
