@@ -18,7 +18,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from zipfile import ZipFile
 
 from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
@@ -286,9 +286,13 @@ def verify_new_software_registration(name):
     upload = AdminForms(page).action("catalog_software_wizard_upload", wizard_step="4")
     owner.submit(upload, path=CATALOG_ADMIN, package=package.getvalue(), version="1.0.0",
                  release_notes="Initial disposable release", installation_instructions="Use the assigned website domain.")
-    review = urlsplit(owner.location)
-    require(review.path == "/admin/index.php" and not review.netloc and not review.scheme
-            and "software_wizard_step=5" in review.query, "Package upload did not enter the local catalog review")
+    issuer_origin = f"http://127.0.0.1:{ISSUER_PORT}"
+    review = urlsplit(urljoin(issuer_origin + CATALOG_ADMIN, owner.location))
+    review_fields = parse_qs(review.query)
+    require(review.scheme == "http" and review.netloc == f"127.0.0.1:{ISSUER_PORT}"
+            and review.path == "/admin/index.php" and review_fields.get("view") == ["catalog"]
+            and review_fields.get("software_wizard_step") == ["5"],
+            f"Package upload did not enter the local catalog review (path {review.path}, query fields {sorted(review_fields)})")
     review_path = f"{review.path}?{review.query}"
     page = owner.page(review_path)
     require("Create 6 draft offering(s)" in page and "new-core-fixture.zip" in page and name in page,
