@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
@@ -36,6 +37,7 @@ PREFIX = "SOFTWARE-ADULT-CORE-"
 ADD_ON = PREFIX + "MODULE-E2E"
 ISSUER_PORT = 18091
 LICENSE_ADMIN = "/admin/index.php?view=studio-licenses"
+OWNER_PASSWORD = "Disposable Cajun Web owner password"
 
 
 class AdminForms(HTMLParser):
@@ -45,10 +47,13 @@ class AdminForms(HTMLParser):
         super().__init__()
         self.forms = []
         self.current = None
+        self.created_key = None
         self.feed(page)
 
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
+        if tag == "input" and fields.get("id") == "created-license-key":
+            self.created_key = fields.get("value")
         if tag == "form" and fields.get("method", "").lower() == "post":
             self.current = {}
         if tag == "input" and self.current is not None and fields.get("type") == "hidden" and fields.get("name"):
@@ -91,18 +96,21 @@ class FixtureOwnerSession:
         status, page = self.request(login)
         require(status == 200, f"Cajun owner sign-in form failed with HTTP {status}")
         fields = AdminForms(page).action("login")
-        status, _ = self.request(login, {**fields, "email": "owner@example.test", "password": "Disposable Cajun Web owner password"})
+        status, _ = self.request(login, {**fields, "email": "owner@example.test", "password": OWNER_PASSWORD})
         require(status in (302, 303), f"Cajun owner sign-in failed with HTTP {status}")
 
-    def license_page(self):
-        status, page = self.request(LICENSE_ADMIN)
+    def license_page(self, query=""):
+        status, page = self.request(LICENSE_ADMIN + query)
         require(status == 200, f"Authenticated Cajun license page returned HTTP {status}")
         return page
 
+    def submit(self, fields, **values):
+        status, _ = self.request(LICENSE_ADMIN, {**fields, **values})
+        require(status in (302, 303), f"Cajun owner action {fields['action']} returned HTTP {status}")
+
     def transition(self, page, license_id, transition):
         fields = AdminForms(page).action("software_license_lifecycle", id=str(license_id), transition=transition)
-        status, _ = self.request(LICENSE_ADMIN, {**fields, "reason": "Disposable owner lifecycle action"})
-        require(status in (302, 303), f"Cajun owner {transition} returned HTTP {status}")
+        self.submit(fields, reason="Disposable owner lifecycle action")
 
 
 def require(condition, failure):
@@ -227,6 +235,47 @@ def verify_new_software(issuer_site):
             status, body = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091", data)
             require(status == 200 and json.loads(body).get("authorized") is allowed, f"{sku}: unexpected {control} verdict")
     print("PASS a previously unknown software family: one package, two editions, six reviewed offers and real API validation", flush=True)
+    verify_new_software_owner_issue(family + "-PLUS-YEAR", "owner-" + domain, product["release_id"])
+
+
+def verify_new_software_owner_issue(sku, domain, release_id):
+    owner = FixtureOwnerSession()
+    owner.login()
+    expiry = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M")
+
+    def review():
+        page = owner.license_page()
+        require(f'value="{sku}"' in page, "New annual offer is absent from the owner license form")
+        fields = AdminForms(page).action("software_license_review")
+        owner.submit(fields, customer_id="1", product_id=sku, license_type="temporary",
+                     licensee_name="Disposable buyer", domain=domain, expires_at=expiry)
+        page = owner.license_page("&license_review=1")
+        require("Review exact customer license" in page and sku in page and domain in page,
+                "The owner review did not show the selected offer and domain")
+        return page
+
+    private = review()
+    require("License issuance is unavailable until a customer release is approved." in private
+            and all(form.get("action") != "software_license_issue" for form in AdminForms(private).forms),
+            "A private release exposed an owner issuance control")
+    approval = AdminForms(private).action("software_product_release_visibility",
+                                          release_id=str(release_id), customer_visible="1")
+    owner.submit(approval, current_password=OWNER_PASSWORD)
+    approved = review()
+    confirmation = AdminForms(approved).action("software_license_issue")
+    require(confirmation.get("review_token"), "The approved release did not produce a bound owner review")
+    owner.submit(confirmation, confirm="1")
+    created = owner.license_page()
+    key = AdminForms(created).created_key
+    require(key and len(key) >= 8 and domain in created and "Annual paid-through" in created and "v1.0.0" in created,
+            "The owner confirmation did not display its new key and approved terms")
+    require(AdminForms(owner.license_page()).created_key is None, "The owner confirmation displayed the key twice")
+    for host, allowed in ((domain, True), ("unregistered.example.test", False)):
+        status, body = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091",
+                               {"license_key": key, "domain": host, "product_id": sku})
+        require(status == 200 and json.loads(body).get("authorized") is allowed,
+                "The owner-issued key did not enforce the selected website domain")
+    print("PASS real Cajun owner release approval and reviewed website license issuance for a new software family", flush=True)
 
 
 def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):

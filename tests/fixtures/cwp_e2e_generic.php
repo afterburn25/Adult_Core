@@ -78,7 +78,7 @@ function cwp_e2e_create_new_core(string $familySku, string $password): array
     foreach ($group['editions'] as $edition) {
         foreach ($edition['offers'] as $offer) $offers[] = $offer['sku'];
     }
-    return ['offers' => $offers, 'packages' => count($group['packages'])];
+    return ['offers' => $offers, 'packages' => count($group['packages']), 'release_id' => (int)$created['release_id']];
 }
 
 function cwp_e2e_issue_new_core_license(string $sku, string $domain): array
