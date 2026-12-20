@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: afterburn25/Cajun_Web
-          ref: 6331d5ea0f2ef8262f4ad0da0d716c46b82a5d4e
+          ref: 6a881fe850e8071e5252d570a8db8b3b83c73430
           persist-credentials: false
           path: cajun
       - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea

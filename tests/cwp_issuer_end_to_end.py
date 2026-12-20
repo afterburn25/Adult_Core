@@ -27,7 +27,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "6331d5ea0f2ef8262f4ad0da0d716c46b82a5d4e"
+CAJUN_SOURCE = "6a881fe850e8071e5252d570a8db8b3b83c73430"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
