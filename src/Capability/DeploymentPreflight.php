@@ -99,15 +99,15 @@ final class DeploymentPreflight
                 'The private ' . $private . '/ tree must not be placed inside public/.');
         }
 
-        $gate = (new InstallationGate($root))->status();
-        $expectedGate = $phase === 'preinstall' ? InstallationGate::SETUP_REQUIRED : InstallationGate::READY;
-        $record('installation_gate', $gate === $expectedGate,
-            $gate === $expectedGate
-                ? ($phase === 'preinstall' ? 'Installer still available; site locked until successful installation and manual removal.' : 'Signed installation marker valid and install/ physically removed.')
-                : 'Installation gate reports ' . $gate . '; expected ' . $expectedGate . '. Do not bypass the gate.');
+        $privatePaths = [
+            'config/database.php', 'config/app-key.php', 'config/license.php',
+            'storage/license-cache.json', 'storage/install-state.json',
+        ];
+        $safeDirectories = in_array('config_writable', $host['capabilities'], true)
+            && in_array('storage_writable', $host['capabilities'], true);
         if ($phase === 'preinstall') {
             $existing = [];
-            foreach (['config/database.php', 'config/app-key.php', 'config/license.php', 'storage/install-state.json', 'storage/license-cache.json'] as $path) {
+            foreach ($privatePaths as $path) {
                 if (file_exists($root . '/' . $path) || is_link($root . '/' . $path)) {
                     $existing[] = $path;
                 }
@@ -115,32 +115,43 @@ final class DeploymentPreflight
             $record('fresh_private_state', $existing === [], $existing === []
                 ? 'No existing installer-generated secrets or completion marker.'
                 : 'Existing private setup file(s) detected; do not overwrite a site: ' . implode(', ', $existing) . '.');
+            $inspectGate = $safeDirectories && $existing === [];
         } else {
-            // The installer creates these as owner-only regular files. A
-            // hosting migration or manual chmod must not silently turn
-            // database credentials and site keys into readable web assets.
-            // Inspect metadata only: never read or print private bytes.
+            // Audit file metadata before the signed state and license readers run.
             $unsafePrivate=[];
-            foreach ([
-                'config/database.php', 'config/app-key.php', 'config/license.php',
-                'storage/license-cache.json', 'storage/install-state.json',
-            ] as $relative) {
+            foreach ($privatePaths as $relative) {
                 $path=$root.'/'.$relative;
                 clearstatcache(true,$path);
-                $info=@lstat($path);
+                $info=$safeDirectories ? @lstat($path) : false;
                 if (!is_array($info) || ($info['mode'] & 0170000)!==0100000
-                    || ($info['mode'] & 0077)!==0 || !is_readable($path)) {
+                    || ($info['mode'] & 0077)!==0 || $info['nlink']!==1 || !is_readable($path)) {
                     $unsafePrivate[]=$relative;
                 }
             }
             $record('private_installation_file_permissions', $unsafePrivate===[],
-                $unsafePrivate===[] ? 'Generated private installation files are regular owner-only files.'
-                    : 'Missing or unsafe private file(s): '.implode(', ',$unsafePrivate).'. Restrict to owner-only 0600 and investigate exposure.');
-            $license = (new LicenseManager($root))->config(); // local only: NO HTTP/license-key output
-            $record('signed_edition_matches', $license !== null && $license['edition'] === $expectedEdition,
-                $license !== null && $license['edition'] === $expectedEdition
-                    ? 'Locally signed installation edition and the recorded SKU agree with expectation.'
-                    : 'Locally sealed license/edition absent, invalid or different from expected; use the verified upgrade flow.');
+                $unsafePrivate===[] ? 'Generated private installation files are regular single-link owner-only files.'
+                    : 'Missing or unsafe private file(s) or directories: '.implode(', ',$unsafePrivate).'. Check custody before inspecting signed state.');
+            $inspectGate = $unsafePrivate === [];
+        }
+
+        $gate = $inspectGate ? (new InstallationGate($root))->status() : null;
+        $expectedGate = $phase === 'preinstall' ? InstallationGate::SETUP_REQUIRED : InstallationGate::READY;
+        $record('installation_gate', $gate === $expectedGate,
+            match (true) {
+                $gate === null => 'Installation state check skipped. Resolve the private file or directory checks first.',
+                $gate !== $expectedGate => 'Installation gate reports ' . $gate . '; expected ' . $expectedGate . '. Do not bypass the gate.',
+                $phase === 'preinstall' => 'Installer still available; site locked until successful installation and manual removal.',
+                default => 'Signed installation marker valid and install/ physically removed.',
+            });
+
+        if ($phase === 'installed') {
+            $license = $gate === InstallationGate::READY ? (new LicenseManager($root))->config() : null;
+            $editionMatches = $license !== null && $license['edition'] === $expectedEdition;
+            $record('signed_edition_matches', $editionMatches, match (true) {
+                $gate !== InstallationGate::READY => 'Signed edition check skipped until the installation gate is ready.',
+                $editionMatches => 'Locally signed installation edition and the recorded SKU agree with expectation.',
+                default => 'Locally sealed license/edition absent, invalid or different from expected; use the verified upgrade flow.',
+            });
         }
 
         $blocked = count(array_filter($checks, static fn(array $check): bool => !$check['pass']));
