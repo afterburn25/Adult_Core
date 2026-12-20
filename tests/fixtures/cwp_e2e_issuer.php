@@ -19,7 +19,7 @@ $terms = [
 ];
 $newFamily = $action === 'generic-catalog' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
 $newOffer = $action === 'generic-issue' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)(-MONTH|-YEAR)?$/D', $sku);
-$newSubscription = in_array($action, ['generic-order', 'failed-payment', 'cancel', 'renewal'], true)
+$newSubscription = in_array($action, ['generic-order', 'failed-payment', 'cancel', 'cancel-finalize', 'renewal'], true)
     && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)-(MONTH|YEAR)$/D', $sku, $newSubscriptionParts);
 if ((!isset($terms[$sku]) && !$newFamily && !$newOffer && !$newSubscription) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
     throw new RuntimeException('Unexpected disposable catalog identity.');
@@ -110,14 +110,16 @@ switch ($action) {
         query('UPDATE '.$subscriptions.' SET status=? WHERE id=?',['payment_failed',$failed['id']]);
         query('UPDATE '.$subscriptions.' SET status=? WHERE id=?',['active',$active['id']]);
         $before=all('SELECT s.id,s.invoice_id,s.status,e.license_id,e.expires_at FROM '.$subscriptions.' s JOIN '.table('software_entitlements').' e ON e.invoice_id=s.invoice_id ORDER BY s.id,e.license_id');
-        db()->exec('ALTER TABLE '.$subscriptions.' DROP COLUMN billing_access_hold, DROP COLUMN billing_access_hold_at, DROP COLUMN billing_last_payment_at');
+        db()->exec('ALTER TABLE '.$subscriptions.' DROP COLUMN billing_access_hold, DROP COLUMN billing_access_hold_at, '
+            .'DROP COLUMN billing_last_payment_at, DROP COLUMN billing_closed_at');
         if(software_commerce_ready())throw new RuntimeException('Unmigrated subscription storage reported ready.');
         software_commerce_prepare($password);
         software_commerce_prepare($password);
         $after=all('SELECT s.id,s.invoice_id,s.status,e.license_id,e.expires_at FROM '.$subscriptions.' s JOIN '.table('software_entitlements').' e ON e.invoice_id=s.invoice_id ORDER BY s.id,e.license_id');
-        $failedHold=one('SELECT billing_access_hold FROM '.$subscriptions.' WHERE id=?',[$failed['id']]);
-        $activeHold=one('SELECT billing_access_hold FROM '.$subscriptions.' WHERE id=?',[$active['id']]);
-        if(!software_commerce_ready()||$before!==$after||(int)$failedHold['billing_access_hold']!==1||(int)$activeHold['billing_access_hold']!==0){
+        $failedHold=one('SELECT billing_access_hold,billing_closed_at FROM '.$subscriptions.' WHERE id=?',[$failed['id']]);
+        $activeHold=one('SELECT billing_access_hold,billing_closed_at FROM '.$subscriptions.' WHERE id=?',[$active['id']]);
+        if(!software_commerce_ready()||$before!==$after||(int)$failedHold['billing_access_hold']!==1||(int)$activeHold['billing_access_hold']!==0
+            ||$failedHold['billing_closed_at']!==null||$activeHold['billing_closed_at']!==null){
             throw new RuntimeException('Subscription access migration did not preserve existing licenses and backfill only failures.');
         }
         $result=['migrated'=>true];
@@ -270,6 +272,7 @@ switch ($action) {
     case 'renewal-wrong-amount':
     case 'delayed-payment':
     case 'cancel':
+    case 'cancel-finalize':
     case 'manual-revoke':
     case 'manual-restore':
         if ($term === 'once') throw new RuntimeException('No recurring billing exists for this license.');
@@ -301,6 +304,16 @@ switch ($action) {
             $state = software_webhook_process($payload, $signature);
             $retained = one('SELECT expires_at FROM ' . table('software_entitlements') . ' WHERE license_id=?', [$sub['license_id']]);
             if ($retained['expires_at'] !== $sub['expires_at']) throw new RuntimeException('Billing event changed paid-through access.');
+            $result = ['state' => $state];
+        } elseif ($action === 'cancel-finalize') {
+            require_once CWP_CODE_ROOT . '/app/billing/software_subscription_cancel.php';
+            $subId = (int)$sub['id'];
+            query('UPDATE ' . table('software_subscriptions') . ' SET status=? WHERE id=?', ['cancelling', $subId]);
+            $state = software_subscription_cancel_finalize($subId, 1, (int)$sub['invoice_id']);
+            $closed = one('SELECT billing_closed_at,billing_access_hold FROM ' . table('software_subscriptions') . ' WHERE id=?', [$subId]);
+            if ($state !== 'cancelled' || !$closed || $closed['billing_closed_at'] === null || (int)$closed['billing_access_hold'] !== 0) {
+                throw new RuntimeException('Verified finalization must record closure without creating a billing hold.');
+            }
             $result = ['state' => $state];
         } elseif ($action === 'manual-revoke' || $action === 'manual-restore') {
             $result = software_grant_lifecycle_transition((int)$sub['license_id'], $action === 'manual-revoke' ? 'revoke' : 'restore',

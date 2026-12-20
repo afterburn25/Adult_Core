@@ -27,7 +27,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "e07bdb66f6dd6d91fa0685871daaaa90964ce0c6"
+CAJUN_SOURCE = "42046e45a061e14e0176f01739e0bf8e9f4dc1c8"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
@@ -440,10 +440,14 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         require(send_subscription_notice(subscription_id, event, True) == (200, b"Accepted"),
                 f"{suffix} webhook did not acknowledge a duplicate notification")
         authorized(key, True)
+        if suffix == "PLUS-YEAR":
+            require(issuer("cancel-finalize")["state"] == "cancelled", "Verified cancellation did not finalize")
+            authorized(key, True)
     print("PASS monthly and annual purchases for the new software preserve edition rules and recover the original key", flush=True)
     print("PASS failed first payments issued no license and verified capture issued exactly one grant for each new subscription", flush=True)
     print("PASS real Cajun customer download permission and exact shared ZIP through failed payment and verified recovery", flush=True)
     print("PASS real Cajun webhook accepts authenticated failed and suspended events and ignores repeats after recovery", flush=True)
+    print("PASS a delayed failure from before cancellation blocks access; a later event and ordinary cancellation preserve paid access", flush=True)
 
 
 def verify_paid_addon(site, issuer, consumer, core_key, core_sku, domain, refresh, public):
