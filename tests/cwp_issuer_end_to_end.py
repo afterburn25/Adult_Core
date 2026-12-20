@@ -4,6 +4,8 @@
 import argparse
 import base64
 import http.client
+from html.parser import HTMLParser
+from http.cookies import SimpleCookie
 import json
 import os
 from pathlib import Path
@@ -14,6 +16,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager
+from urllib.parse import urlencode
 
 from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
@@ -32,6 +35,74 @@ PRODUCTS = {
 PREFIX = "SOFTWARE-ADULT-CORE-"
 ADD_ON = PREFIX + "MODULE-E2E"
 ISSUER_PORT = 18091
+LICENSE_ADMIN = "/admin/index.php?view=studio-licenses"
+
+
+class AdminForms(HTMLParser):
+    """Read the real hidden action, record and CSRF fields from rendered forms."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.forms = []
+        self.current = None
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        if tag == "form" and fields.get("method", "").lower() == "post":
+            self.current = {}
+        if tag == "input" and self.current is not None and fields.get("type") == "hidden" and fields.get("name"):
+            self.current[fields["name"]] = fields.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "form" and self.current is not None:
+            self.forms.append(self.current)
+            self.current = None
+
+    def action(self, name, **match):
+        matching = [f for f in self.forms if f.get("action") == name and all(f.get(k) == v for k, v in match.items())]
+        require(len(matching) == 1 and matching[0].get("csrf"), f"Expected one CSRF-protected owner form for {name}")
+        return matching[0]
+
+
+class FixtureOwnerSession:
+    def __init__(self):
+        self.cookies = SimpleCookie()
+
+    def request(self, path, fields=None):
+        connection = http.client.HTTPConnection("127.0.0.1", ISSUER_PORT, timeout=8)
+        headers = {"Cookie": "; ".join(f"{key}={value.value}" for key, value in self.cookies.items())}
+        try:
+            if fields is None:
+                connection.request("GET", path, headers=headers)
+            else:
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+                connection.request("POST", path, body=urlencode(fields), headers=headers)
+            response = connection.getresponse()
+            for name, value in response.getheaders():
+                if name.lower() == "set-cookie":
+                    self.cookies.load(value)
+            return response.status, response.read(2_000_000).decode()
+        finally:
+            connection.close()
+
+    def login(self):
+        login = "/admin/index.php?view=login"
+        status, page = self.request(login)
+        require(status == 200, f"Cajun owner sign-in form failed with HTTP {status}")
+        fields = AdminForms(page).action("login")
+        status, _ = self.request(login, {**fields, "email": "owner@example.test", "password": "Disposable Cajun Web owner password"})
+        require(status in (302, 303), f"Cajun owner sign-in failed with HTTP {status}")
+
+    def license_page(self):
+        status, page = self.request(LICENSE_ADMIN)
+        require(status == 200, f"Authenticated Cajun license page returned HTTP {status}")
+        return page
+
+    def transition(self, page, license_id, transition):
+        fields = AdminForms(page).action("software_license_lifecycle", id=str(license_id), transition=transition)
+        status, _ = self.request(LICENSE_ADMIN, {**fields, "reason": "Disposable owner lifecycle action"})
+        require(status in (302, 303), f"Cajun owner {transition} returned HTTP {status}")
 
 
 def require(condition, failure):
@@ -279,11 +350,24 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             public(503)
             manually_revoked = suffix == "PRO-YEAR"
             if manually_revoked:
-                require(issue("manual-revoke")["state"] == "revoked", f"{sku} owner revocation stayed unapplied")
+                owner = FixtureOwnerSession()
+                owner.login()
+                license_id = issue("owner-license-id")["id"]
+                page = owner.license_page()
+                require("Suspended until a verified subscription payment clears." in page,
+                        "Owner view did not display the billing hold after a verified failure")
+                AdminForms(page).action("software_license_lifecycle", id=str(license_id), transition="suspend")
+                owner.transition(page, license_id, "revoke")
+                require("Software license is now revoked." in owner.license_page(), "Owner revoke form did not change the license")
                 require(issue("renewal-manually-revoked")["state"] == "renewal_recorded_review", f"{sku} renewal did not settle under owner revocation")
                 refresh("denied")
                 public(503)
-                require(issue("manual-restore")["state"] == "active", f"{sku} owner restoration stayed unapplied")
+                page = owner.license_page()
+                require("Suspended until a verified subscription payment clears." not in page,
+                        "The owner view retained a cleared billing hold")
+                owner.transition(page, license_id, "restore")
+                require("Software license is now active." in owner.license_page(), "Owner restore form did not change the license")
+                print("PASS authenticated owner license controls and independent billing status on the real Cajun admin page", flush=True)
             else:
                 require(issue("renewal")["state"] == "renewal_recorded", f"{sku} renewal did not settle")
             require(issue("failed-payment-replay")["state"] == "replay", f"{sku} reapplied an earlier payment notification")

@@ -184,6 +184,11 @@ switch ($action) {
         }
         $result = ['key' => $grant['key']];
         break;
+    case 'owner-license-id':
+        $license = one('SELECT id FROM ' . table('website_licenses') . ' WHERE product_id=? AND customer_id=1', [$sku]);
+        if (!$license) throw new RuntimeException('The owner has no license to manage in this scenario.');
+        $result = ['id' => (int)$license['id']];
+        break;
     case 'deny':
     case 'restore':
         if ($term !== 'once') throw new RuntimeException('Paid recurring products use the billing lifecycle.');
