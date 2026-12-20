@@ -375,10 +375,10 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             refresh("denied")
             public(503)
             if suffix == "PRO":
-                owner.transition(owner.license_page(), license_id, "restore")
+                owner.transition(owner.license_page(), license_id, "resume")
                 require("Software license is now active." in owner.license_page(),
-                        "Owner restore form did not change the suspended license")
-                print("PASS real Cajun owner suspension and restoration of an installed Pro license", flush=True)
+                        "Owner resume form did not reactivate the suspended license")
+                print("PASS real Cajun owner suspension and resumption of an installed Pro license", flush=True)
             else:
                 require(issue("restore")["state"] == "active", f"{sku} restoration setup failed")
             refresh("valid")
