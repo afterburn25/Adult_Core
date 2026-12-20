@@ -253,6 +253,9 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             if suffix == "PRO":
                 verify_paid_addon(site, issue, consume, key, sku, domain, refresh, public)
         else:
+            require(issue("forged-failure")["state"] == "invalid_signature", f"{sku} accepted a forged failure notification")
+            refresh("valid")
+            public(200)
             retained_review = suffix == "LITE-MONTH"
             if retained_review:
                 require(issue("billing-review")["state"] == "subscription_review", f"{sku} billing review stayed unapplied")

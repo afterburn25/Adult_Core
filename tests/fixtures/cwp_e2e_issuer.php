@@ -196,6 +196,7 @@ switch ($action) {
         break;
     case 'failed-payment':
     case 'failed-payment-replay':
+    case 'forged-failure':
     case 'billing-review':
     case 'expire':
     case 'renewal':
@@ -210,11 +211,31 @@ switch ($action) {
             . table('website_licenses') . ' l ON l.id=e.license_id WHERE l.product_id=? AND s.client_id=1', [$sku]);
         if (!$sub || !$sub['gateway_subscription_id']) throw new RuntimeException('Recurring test subscription is missing.');
         $gatewayId = (string)$sub['gateway_subscription_id'];
-        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'cancel', 'billing-review'], true)) {
+        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'forged-failure', 'cancel', 'billing-review'], true)) {
             if ($action === 'cancel') query('DELETE FROM ' . table('rate_limits')); // Begin the cancellation scenario's own window.
             $suffix = match ($action) {'cancel' => 'cancelled', 'billing-review' => 'terminated', default => 'failed'};
             $event = 'net.authorize.customer.subscription.' . $suffix;
-            $state = software_subscription_lifecycle_review($event, $gatewayId, 'fixture-' . $sub['invoice_id'] . '-' . $suffix);
+            $payload = json_encode([
+                'eventType' => $event,
+                'notificationId' => 'fixture-' . $sub['invoice_id'] . '-' . $suffix,
+                'payload' => ['entityName' => 'subscription', 'id' => $gatewayId],
+            ], JSON_THROW_ON_ERROR);
+            $signature = 'sha512=' . hash_hmac('sha512', $payload, hex2bin(str_repeat('b', 128)));
+            if ($action === 'forged-failure') {
+                try {
+                    software_webhook_process($payload . ' ', $signature);
+                } catch (InvalidArgumentException $failure) {
+                    if ($failure->getMessage() !== 'Invalid webhook signature.') throw $failure;
+                    $retained = one('SELECT status,billing_access_hold FROM ' . table('software_subscriptions') . ' WHERE id=?', [$sub['id']]);
+                    if ($retained['status'] !== $sub['status'] || (int)$retained['billing_access_hold'] !== 0) {
+                        throw new RuntimeException('A forged payment failure changed the subscription.');
+                    }
+                    $result = ['state' => 'invalid_signature'];
+                    break;
+                }
+                throw new RuntimeException('A forged payment notification was accepted.');
+            }
+            $state = software_webhook_process($payload, $signature);
             $retained = one('SELECT expires_at FROM ' . table('software_entitlements') . ' WHERE license_id=?', [$sub['license_id']]);
             if ($retained['expires_at'] !== $sub['expires_at']) throw new RuntimeException('Billing event changed paid-through access.');
             $result = ['state' => $state];
