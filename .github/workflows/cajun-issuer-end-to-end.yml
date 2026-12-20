@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: afterburn25/Cajun_Web
-          ref: 0d06e526fb69ef4287acf0a3e68f4cd0ce0a5a52
+          ref: e07bdb66f6dd6d91fa0685871daaaa90964ce0c6
           persist-credentials: false
           path: cajun
       - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
@@ -97,6 +97,23 @@ jobs:
           php -l ../cajun/site/database/migrations/software_commerce_migrate.php
           php -l ../cajun/site/admin/views/studio/licenses.php
           php -l ../cajun/site/portal/views/software.php
+          python3 -B - <<'PY'
+          import ast
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path('../cajun')
+          receipt = json.loads((root / 'docs/COMBINED_SOURCE_COMPOSITION_20261102.json').read_bytes())
+          for kind, filename in (
+              ('verifier', 'combined_source_composition.py'),
+              ('regression', 'combined_source_composition_test.py'),
+          ):
+              content = (root / 'tests' / filename).read_bytes()
+              ast.parse(content, filename)
+              assert hashlib.sha256(content).hexdigest() == receipt[f'{kind}_sha256'], filename
+          print('PASS Cajun source proof syntax and exact receipt hashes')
+          PY
           php ../cajun/tests/software_subscription_event_contract.php
           php -l tests/fixtures/cwp_e2e_issuer.php
           php -l tests/fixtures/cwp_e2e_consumer.php
