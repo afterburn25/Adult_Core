@@ -26,7 +26,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "64a755e86dd469b33e851430c683e6ebdf11f0c0"
+CAJUN_SOURCE = "0d06e526fb69ef4287acf0a3e68f4cd0ce0a5a52"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
@@ -365,6 +365,16 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
             require(status == 200 and json.loads(body).get("authorized") is expected,
                     f"{suffix} purchase did not enforce its current payment status")
 
+        def portal_status(expected):
+            page = buyer.page(SOFTWARE_PORTAL)
+            heading = f'<article class="workspace-card"><h3>{sku}</h3>'
+            license_card = page.partition(heading)[2].partition("</article>")[0]
+            require(f" · {expected}</p>" in license_card and domain in license_card,
+                    f"The customer portal did not show the purchased {suffix} license as {expected}")
+            notice = "Software access is suspended until a verified subscription payment clears."
+            require((notice in license_card) is (expected == "Payment suspended"),
+                    f"The customer portal showed the wrong billing detail for {suffix}")
+
         grant = issuer("generic-order")
         key = grant["key"]
         require(len(key) >= 8 and grant["seats"] == seats and grant["cents"] == cents,
@@ -382,16 +392,22 @@ def verify_new_software_purchases(issuer_site, family, domain, asset_id, package
         status, downloaded = buyer.request(download, binary=True)
         require(status == 200 and buyer.content_type == "application/zip" and downloaded == package,
                 "The qualified buyer did not receive the exact registered archive")
+        portal_status("Active")
         require(issuer("failed-payment")["state"] == "subscription_payment_failed",
                 f"{suffix} subscription did not record its failed payment")
         authorized(key, False)
         status, _ = buyer.request(download, binary=True)
         require(status == 404, "A paid license on a failed-payment hold could download its package")
+        portal_status("Payment suspended")
+        if suffix == "BASE-MONTH":
+            require(issuer("cancel")["state"] == "subscription_cancelled", "Cancellation did not apply during the hold")
+            portal_status("Payment suspended")
         require(issuer("renewal")["state"] == "renewal_recorded",
                 f"{suffix} subscription did not settle its verified renewal")
         authorized(key, True)
         status, downloaded = buyer.request(download, binary=True)
         require(status == 200 and downloaded == package, "Verified recovery did not restore the original package download")
+        portal_status("Active")
     print("PASS monthly and annual purchases for the new software preserve edition rules and recover the original key", flush=True)
     print("PASS real Cajun customer download permission and exact shared ZIP through failed payment and verified recovery", flush=True)
 

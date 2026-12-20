@@ -19,7 +19,7 @@ $terms = [
 ];
 $newFamily = $action === 'generic-catalog' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}$/D', $sku);
 $newOffer = $action === 'generic-issue' && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)(-MONTH|-YEAR)?$/D', $sku);
-$newSubscription = in_array($action, ['generic-order', 'failed-payment', 'renewal'], true)
+$newSubscription = in_array($action, ['generic-order', 'failed-payment', 'cancel', 'renewal'], true)
     && preg_match('/^SOFTWARE-NOVEL-[A-F0-9]{12}-(BASE|PLUS)-(MONTH|YEAR)$/D', $sku, $newSubscriptionParts);
 if ((!isset($terms[$sku]) && !$newFamily && !$newOffer && !$newSubscription) || !preg_match('/^[a-z0-9-]+\.example\.test$/D', $domain)) {
     throw new RuntimeException('Unexpected disposable catalog identity.');
