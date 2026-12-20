@@ -1,0 +1,182 @@
+name: Preserved beta.13 to beta.14 installed upgrade acceptance
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/beta14-installed-upgrade-acceptance.yml
+      - .github/scripts/fetch-beta13-beta14-assets.sh
+      - tests/beta14_installed_upgrade_acceptance.py
+      - tests/beta14_upgrade_acceptance_fixture.php
+      - tests/beta14_upgrade_browser_acceptance.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adult-core-beta13-beta14-installed-upgrade-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    name: Validate the installed-upgrade harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.3'
+          coverage: none
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Lint the schema-neutral acceptance harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n .github/scripts/fetch-beta13-beta14-assets.sh
+          php -l tests/beta14_upgrade_acceptance_fixture.php
+          python3 -m py_compile tests/beta14_installed_upgrade_acceptance.py
+          node --check tests/beta14_upgrade_browser_acceptance.mjs
+
+  installed-upgrade:
+    name: Signed artifacts, installed MySQL, HTTP and Chromium
+    needs: contract
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'afterburn25/Adult_Core' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      # The owner dispatch needs contents write scope to read private drafts.
+      # The downloader makes GET requests only.
+      contents: write
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootsecret
+          MYSQL_DATABASE: adultcore_ci
+          MYSQL_USER: adultcore
+          MYSQL_PASSWORD: adultcorepass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootsecret"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Check out the reviewed acceptance harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check out the exact release-owned verifiers
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 5dafcd18338834df111402b6d7475c6cb287b8f3
+          path: release-verifiers/beta13
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 068ea077af6559dd100a77b2caab25c1582fc1c8
+          path: release-verifiers/beta14
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up verification and installed-test runtimes
+        uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, openssl, fileinfo, zip, gd
+          coverage: none
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Download immutable private draft assets by numeric ID
+        id: assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-beta13-beta14-assets.sh
+
+      - name: Verify both detached signed release sets before executing package code
+        shell: bash
+        env:
+          ASSET_ROOT: ${{ steps.assets.outputs.asset-root }}
+        run: |
+          set -euo pipefail
+          for version in beta.13 beta.14; do
+            dir="$ASSET_ROOT/$version"
+            base="$dir/adult-core-1.0.0-$version"
+            verifier="$GITHUB_WORKSPACE/release-verifiers/${version/beta./beta}/scripts/verify-signed-release-set.php"
+            php "$verifier" \
+              "$base.zip" "$base.zip.sha256" "$base.manifest.json" "$base.manifest.sig" \
+              "$base-upgrade.zip" "$base-upgrade.zip.sha256" \
+              "$base-upgrade.manifest.json" "$base-upgrade.manifest.sig" \
+              "$base.release-matrix.json" "$base-STAGING-PUBLIC-KEY.pem" \
+              "$base.release-set.json" "$base.release-set.sig"
+          done
+
+      - name: Install beta.13 and exercise signed beta.14 cutover and inverse
+        shell: bash
+        env:
+          ASSET_ROOT: ${{ steps.assets.outputs.asset-root }}
+          EVIDENCE_DIR: ${{ runner.temp }}/adult-core-beta14-upgrade-evidence
+          AC_TEST_DB_CONFIRM: YES_THIS_IS_A_DISPOSABLE_DATABASE
+          AC_TEST_DB_HOST: 127.0.0.1
+          AC_TEST_DB_NAME: adultcore_ci
+          AC_TEST_DB_USER: adultcore
+          AC_TEST_DB_PASSWORD: adultcorepass
+        run: |
+          set -euo pipefail
+          export CHROMIUM_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$CHROMIUM_BIN"
+          python3 tests/beta14_installed_upgrade_acceptance.py "$ASSET_ROOT" "$EVIDENCE_DIR"
+
+      - name: Upload truthful installed-upgrade evidence
+        id: evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: adult-core-beta13-beta14-installed-upgrade-${{ github.sha }}
+          path: ${{ runner.temp }}/adult-core-beta14-upgrade-evidence
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
+
+      - name: Record acceptance limits and identities
+        if: always()
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+        run: |
+          {
+            echo '## Preserved beta.13 → beta.14 installed-upgrade acceptance'
+            echo
+            echo "- Workflow run ID: $GITHUB_RUN_ID"
+            echo '- Baseline draft release ID: `471334417`'
+            echo '- Candidate draft release ID: `489793948`'
+            echo '- Candidate source commit: `068ea077af6559dd100a77b2caab25c1582fc1c8`'
+            echo "- Evidence artifact: [$ARTIFACT_ID]($ARTIFACT_URL), digest \`$ARTIFACT_DIGEST\`"
+            echo
+            echo 'This run uses a synthetic license authority, CI-only ephemeral theme publisher, disposable MySQL, loopback HTTP and hosted Chromium.'
+            echo 'The source inverse is applied before database migration on the disposable site. Real cPanel, VPS and production rollback remain unverified.'
+            echo 'Both signed release matrices retain ten open commercial gates.'
+          } >> "$GITHUB_STEP_SUMMARY"
