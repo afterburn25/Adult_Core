@@ -101,14 +101,22 @@ try {
             if ($action === 'addon-activate') $modules->activate($id, $sku, $key);
             if ($action === 'addon-refresh') {
                 // Move the authenticated fixture receipt's check time so the normal status path revalidates it.
-                $path = $site . '/storage/packages/module-licenses/' . $id . '.json';
-                $appKey = require $site . '/config/app-key.php';
-                $raw = LicenseState::read($path, LicenseState::MAX_BYTES, true);
-                $receipt = $raw === null ? null : LicenseState::decode($raw, $key, $domain, $appKey, $sku);
-                if ($receipt === null) throw new RuntimeException('Add-on fixture receipt is not authentic.');
-                $age = time() - LicenseManager::REFRESH_SECONDS - 5;
-                AtomicFile::write($path, LicenseState::encode($key, $domain, $appKey, $receipt['verdict'],
-                    $age, min($age, $receipt['last_success']), $sku));
+                $directory = $site . '/storage/packages/module-licenses';
+                $lock = fopen($directory . '/.lock', 'rb');
+                if (!is_resource($lock)) throw new RuntimeException('Cannot open the private add-on fixture lock.');
+                try {
+                    if (!flock($lock, LOCK_EX)) throw new RuntimeException('Cannot acquire the private add-on fixture lock.');
+                    $path = $directory . '/' . $id . '.json';
+                    $appKey = require $site . '/config/app-key.php';
+                    $raw = LicenseState::read($path, LicenseState::MAX_BYTES, true);
+                    $receipt = $raw === null ? null : LicenseState::decode($raw, $key, $domain, $appKey, $sku);
+                    if ($receipt === null) throw new RuntimeException('Add-on fixture receipt is not authentic.');
+                    $age = time() - LicenseManager::REFRESH_SECONDS - 5;
+                    AtomicFile::replace($path, LicenseState::encode($key, $domain, $appKey, $receipt['verdict'],
+                        $age, min($age, $receipt['last_success']), $sku));
+                } finally {
+                    fclose($lock);
+                }
             }
             $result = ['state' => $modules->status($id, $sku)];
             break;
@@ -119,7 +127,8 @@ try {
 } catch (Throwable $failure) {
     // Installer/transport diagnostics use fixed messages. Never print arguments, keys, or response bodies.
     $safeMessages = ['Unsafe web document root or public file layout', 'Cajun Web Pro validation is temporarily unavailable',
-        'valid, but this server lacks required capabilities', 'Installation state verification failed'];
+        'valid, but this server lacks required capabilities', 'Installation state verification failed',
+        'Secure configuration target unavailable', 'Add-on fixture receipt is not authentic', 'private add-on fixture lock'];
     foreach ($safeMessages as $message) {
         if (str_contains($failure->getMessage(), $message)) fwrite(STDERR, $message . "\n");
     }
