@@ -18,11 +18,7 @@ final class ProAgentClient
     {
         $token = getenv('AFTERBURN_PRO_AGENT_TOKEN');
         if (!is_string($token) || strlen($token) < 32) {
-            $localSecretFile = $projectRoot . '/config/pro-agent-secret.php';
-            if (is_file($localSecretFile)) {
-                $value = require $localSecretFile;
-                $token = is_string($value) ? $value : '';
-            }
+            $token = $this->readPrivateToken($projectRoot);
         }
         if (!is_string($token) || preg_match('/^[A-Za-z0-9._~-]{32,256}$/D', $token) !== 1) {
             return [];
@@ -57,6 +53,32 @@ final class ProAgentClient
         }
         $found[] = 'pro_agent';
         return array_values(array_unique($found));
+    }
+
+    private function readPrivateToken(string $projectRoot): ?string
+    {
+        $directory = $projectRoot . '/config';
+        clearstatcache(true, $directory);
+        $parent = @lstat($directory);
+        if (!is_array($parent) || ($parent['mode'] & 0170000) !== 0040000
+            || ($parent['mode'] & 0022) !== 0) {
+            return null;
+        }
+
+        $path = $directory . '/pro-agent-secret.php';
+        clearstatcache(true, $path);
+        $info = @lstat($path);
+        if (!is_array($info) || ($info['mode'] & 0170000) !== 0100000
+            || ($info['mode'] & 0077) !== 0 || $info['nlink'] !== 1 || !is_readable($path)) {
+            return null;
+        }
+
+        try {
+            $token = @require $path;
+            return is_string($token) ? $token : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function request(string $token): ?string

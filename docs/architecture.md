@@ -29,6 +29,12 @@ Each `modules/<slug>/module.json` declares `id`, `version`, `minimum_core_versio
 
 `ProAgentClient` probes a fixed loopback address `127.0.0.1:8787` using a configured bearer token, and checks service identifier, API version, health and an allowlist of capabilities. A demo agent is provided in `scripts/pro-agent-demo.py` solely for local validation. It does not transcode videos or provide streaming.
 
+Supply the token through `AFTERBURN_PRO_AGENT_TOKEN` or keep it in the private
+`config/pro-agent-secret.php` fallback. The fallback must be a readable,
+single-link owner-only file (mode 0600) in a real `config/` directory that
+denies group and other writes. The capability check withholds Pro readiness
+when file custody fails.
+
 ## Safety boundaries
 
 - No privileged shell commands from browser input.
