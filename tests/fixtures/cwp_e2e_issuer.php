@@ -84,6 +84,27 @@ switch ($action) {
         require __DIR__ . '/cwp_e2e_generic.php';
         $result = $newFamily ? cwp_e2e_create_new_core($sku, $password) : cwp_e2e_issue_new_core_license($sku, $domain);
         break;
+    case 'billing-migration':
+        $subscriptions=table('software_subscriptions');
+        $orders=table('software_orders');
+        $failed=one('SELECT s.id FROM '.$subscriptions.' s JOIN '.$orders.' o ON o.invoice_id=s.invoice_id WHERE o.sku=?', [$sku]);
+        $active=one('SELECT s.id FROM '.$subscriptions.' s JOIN '.$orders.' o ON o.invoice_id=s.invoice_id WHERE o.sku=?', ['SOFTWARE-ADULT-CORE-LITE-MONTH']);
+        if(!$failed||!$active)throw new RuntimeException('Disposable legacy subscriptions are missing.');
+        query('UPDATE '.$subscriptions.' SET status=? WHERE id=?',['payment_failed',$failed['id']]);
+        query('UPDATE '.$subscriptions.' SET status=? WHERE id=?',['active',$active['id']]);
+        $before=all('SELECT s.id,s.invoice_id,s.status,e.license_id,e.expires_at FROM '.$subscriptions.' s JOIN '.table('software_entitlements').' e ON e.invoice_id=s.invoice_id ORDER BY s.id,e.license_id');
+        db()->exec('ALTER TABLE '.$subscriptions.' DROP COLUMN billing_access_hold');
+        if(software_commerce_ready())throw new RuntimeException('Unmigrated subscription storage reported ready.');
+        software_commerce_prepare($password);
+        software_commerce_prepare($password);
+        $after=all('SELECT s.id,s.invoice_id,s.status,e.license_id,e.expires_at FROM '.$subscriptions.' s JOIN '.table('software_entitlements').' e ON e.invoice_id=s.invoice_id ORDER BY s.id,e.license_id');
+        $failedHold=one('SELECT billing_access_hold FROM '.$subscriptions.' WHERE id=?',[$failed['id']]);
+        $activeHold=one('SELECT billing_access_hold FROM '.$subscriptions.' WHERE id=?',[$active['id']]);
+        if(!software_commerce_ready()||$before!==$after||(int)$failedHold['billing_access_hold']!==1||(int)$activeHold['billing_access_hold']!==0){
+            throw new RuntimeException('Subscription access migration did not preserve existing licenses and backfill only failures.');
+        }
+        $result=['migrated'=>true];
+        break;
     case 'init':
         software_commerce_prepare($password);
         save_setting('software_gateway_mode', 'production');
@@ -175,6 +196,7 @@ switch ($action) {
         break;
     case 'failed-payment':
     case 'failed-payment-replay':
+    case 'billing-review':
     case 'expire':
     case 'renewal':
     case 'renewal-manually-revoked':
@@ -188,10 +210,11 @@ switch ($action) {
             . table('website_licenses') . ' l ON l.id=e.license_id WHERE l.product_id=? AND s.client_id=1', [$sku]);
         if (!$sub || !$sub['gateway_subscription_id']) throw new RuntimeException('Recurring test subscription is missing.');
         $gatewayId = (string)$sub['gateway_subscription_id'];
-        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'cancel'], true)) {
+        if (in_array($action, ['failed-payment', 'failed-payment-replay', 'cancel', 'billing-review'], true)) {
             if ($action === 'cancel') query('DELETE FROM ' . table('rate_limits')); // Begin the cancellation scenario's own window.
-            $event = 'net.authorize.customer.subscription.' . ($action === 'cancel' ? 'cancelled' : 'failed');
-            $state = software_subscription_lifecycle_review($event, $gatewayId, 'fixture-' . $sub['invoice_id'] . ($action === 'cancel' ? '-cancel' : '-failure'));
+            $suffix = match ($action) {'cancel' => 'cancelled', 'billing-review' => 'terminated', default => 'failed'};
+            $event = 'net.authorize.customer.subscription.' . $suffix;
+            $state = software_subscription_lifecycle_review($event, $gatewayId, 'fixture-' . $sub['invoice_id'] . '-' . $suffix);
             $retained = one('SELECT expires_at FROM ' . table('software_entitlements') . ' WHERE license_id=?', [$sub['license_id']]);
             if ($retained['expires_at'] !== $sub['expires_at']) throw new RuntimeException('Billing event changed paid-through access.');
             $result = ['state' => $state];
@@ -227,7 +250,7 @@ switch ($action) {
                 . ' s JOIN ' . table('software_entitlements') . ' e ON e.invoice_id=s.invoice_id WHERE s.id=? AND e.license_id=?',
                 [$sub['id'], $sub['license_id']]);
             $manual = $action === 'renewal-manually-revoked';
-            $expectedStatus = $manual ? 'review' : ($sub['status'] === 'cancelled' ? 'cancelled' : 'active');
+            $expectedStatus = $manual ? 'review' : (in_array($sub['status'], ['cancelled', 'review'], true) ? $sub['status'] : 'active');
             if ($state !== ($manual ? 'renewal_recorded_review' : 'renewal_recorded') || !$updated || $updated['status'] !== $expectedStatus
                 || (int)$updated['billing_access_hold'] !== 0
                 || $updated['expires_at'] <= $now || $updated['expires_at'] !== $updated['updates_until']

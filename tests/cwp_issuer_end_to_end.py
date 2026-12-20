@@ -20,7 +20,7 @@ from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
-CAJUN_SOURCE = "0a1033f49308b29771069e598aea945465541ca4"
+CAJUN_SOURCE = "a4d3eb5211535902335ba2ab34b4d43e8de540fb"
 PRODUCTS = {
     "PRO-MONTH": ("pro", "month"),
     "PRO": ("pro", "once"),
@@ -253,7 +253,11 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             if suffix == "PRO":
                 verify_paid_addon(site, issue, consume, key, sku, domain, refresh, public)
         else:
-            require(issue("failed-payment")["state"] == "subscription_payment_failed", f"{sku} payment failure stayed unapplied")
+            retained_review = suffix == "LITE-MONTH"
+            if retained_review:
+                require(issue("billing-review")["state"] == "subscription_review", f"{sku} billing review stayed unapplied")
+            failure = "subscription_review" if retained_review else "subscription_payment_failed"
+            require(issue("failed-payment")["state"] == failure, f"{sku} payment failure stayed unapplied")
             refresh("denied")
             public(503)
             require(issue("renewal-wrong-amount")["state"] == "wrong_amount", f"{sku} accepted a mismatched payment")
@@ -279,7 +283,7 @@ def verify_product(index, suffix, identity, issuer_site, directory):
             require(issue("failed-payment-replay")["state"] == "replay", f"{sku} reapplied an earlier payment notification")
             refresh("valid")
             public(200)
-            if not (cancelled_during_hold or manually_revoked):
+            if not (cancelled_during_hold or manually_revoked or retained_review):
                 require(issue("cancel")["state"] == "subscription_cancelled", f"{sku} cancellation stayed unapplied")
                 refresh("valid")
                 public(200)
@@ -309,6 +313,9 @@ def main():
                 for index, (suffix, identity) in enumerate(PRODUCTS.items(), start=1):
                     verify_product(index, suffix, identity, config.parent, directory)
                 verify_new_software(config.parent)
+                migrated = php("cwp_e2e_issuer.php", ["billing-migration", config.parent, PREFIX + "PRO-MONTH", "pro-month.example.test"])
+                require(migrated == {"migrated": True}, "Subscription access migration failed")
+                print("PASS established subscription database upgrade preserves existing grants and backfills prior failed payments", flush=True)
         finally:
             config.unlink()
     print("PASS all six products using the pinned Cajun Web issuer and actual Adult Core install/runtime")
