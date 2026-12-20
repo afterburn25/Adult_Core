@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Two actual applications over loopback HTTP and isolated MariaDB databases."""
+
+import argparse
+import base64
+import http.client
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+
+from beta14_installed_upgrade_acceptance import pro_agent_fixture, stop_server
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests/fixtures"
+CAJUN_SOURCE = "e6b281caebe0291d2f9fd2c2ff4ee1c7c5f67494"
+PRODUCTS = {
+    "PRO-MONTH": ("pro", "month"),
+    "PRO": ("pro", "once"),
+    "PRO-YEAR": ("pro", "year"),
+    "LITE": ("lite", "once"),
+    "LITE-MONTH": ("lite", "month"),
+    "LITE-YEAR": ("lite", "year"),
+}
+PREFIX = "SOFTWARE-ADULT-CORE-"
+ISSUER_PORT = 18091
+
+
+def require(condition, failure):
+    if not condition:
+        raise AssertionError(failure)
+
+
+def php(script, args, key=""):
+    completed = subprocess.run(
+        ["php", "-d", "zend.exception_ignore_args=1", "-d", "display_errors=0", str(FIXTURES / script), *map(str, args)],
+        input=key, text=True, capture_output=True, timeout=120, cwd=ROOT,
+    )
+    require(not key or key not in completed.stdout + completed.stderr, "Fixture leaked its input grant")
+    if completed.returncode:
+        if script == "cwp_e2e_consumer.php":
+            raise AssertionError(f"Consumer {args[0]} failed: {completed.stdout[:1700]} {completed.stderr[:500]}")
+        # Issuer logs are private. A PHP exception type and file/line can identify a failed setup step.
+        error = next((line for line in completed.stderr.splitlines() if "Fatal error:" in line), "No bounded PHP diagnostic")
+        raise AssertionError(f"Issuer {args[0]} failed: {error[:320]}")
+    return json.loads(completed.stdout)
+
+
+def request(port, path, host):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request("GET", path, headers={"Host": host})
+        response = connection.getresponse()
+        return response.status, response.read(16384)
+    finally:
+        connection.close()
+
+
+@contextmanager
+def server(site, port, log, runtime=False):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", port))
+        port = probe.getsockname()[1]
+    args = ["php", "-d", "zend.exception_ignore_args=1"]
+    if runtime:
+        # The runtime must consume the fresh signed receipt, with no outbound issuer transport.
+        args += ["-d", "allow_url_fopen=0"]
+    args += ["-S", f"127.0.0.1:{port}", "-t", "public" if runtime else "."]
+    if runtime:
+        args.append("public/router.php")
+    with log.open("wb") as stream:
+        process = subprocess.Popen(args, cwd=site, stdout=stream, stderr=stream)
+        try:
+            for _ in range(80):
+                require(process.poll() is None, "Loopback server exited during startup")
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    time.sleep(0.05)
+            else:
+                raise AssertionError("Loopback server did not open its bound port")
+            yield port
+        finally:
+            stop_server(process)
+
+
+def prepare_issuer(checkout, storage):
+    actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout, text=True).strip()
+    modified = subprocess.check_output(["git", "status", "--porcelain"], cwd=checkout, text=True)
+    require(actual == CAJUN_SOURCE and modified == "", "Expected the pristine pinned Cajun Web source")
+    site = checkout / "site"
+    storage.mkdir(mode=0o700)
+    # Use the untouched API entry point, with configuration created exclusively for this run.
+    config = {"site_url": "http://127.0.0.1:18091", "storage": str(storage), "key": secrets.token_hex(32),
+              "db": {"host": "127.0.0.1", "port": 33306, "name": "cwp_core_e2e", "user": "cwp_e2e",
+                     "pass": "disposable-cwp-only", "prefix": "issuer_"}}
+    data = base64.b64encode(json.dumps(config).encode()).decode()
+    config_path = site / "config.php"
+    fd = os.open(config_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w") as config_file:
+        config_file.write(f"<?php return json_decode(base64_decode('{data}'), true, 8, JSON_THROW_ON_ERROR);\n")
+    return config_path
+
+
+def prepare_consumer(site):
+    site.mkdir(mode=0o700)
+    shutil.copytree(ROOT / "src", site / "src")
+    shutil.copytree(ROOT / "config/editions", site / "config/editions")
+    (site / "public").mkdir()
+    for name in (".htaccess", "index.php", "router.php"):
+        shutil.copy2(ROOT / "public" / name, site / "public" / name)
+    (site / "install").mkdir()
+    (site / "storage").mkdir(mode=0o700)
+
+
+def verify_product(index, suffix, identity, issuer_site, directory):
+    edition, term = identity
+    sku = PREFIX + suffix
+    domain = suffix.lower() + ".example.test"
+    db = f"adult_cwp_e2e_{index}"
+    site = directory / suffix
+    prepare_consumer(site)
+
+    def issue(action):
+        return php("cwp_e2e_issuer.php", [action, issuer_site, sku, domain])
+
+    def consume(action):
+        return php("cwp_e2e_consumer.php", [action, site, db, sku, domain], key)
+
+    key = issue("issue")["key"]
+    require(isinstance(key, str) and len(key) >= 8, f"{sku} was not issued a real grant")
+    installed = consume("install")
+    require(installed["result"] == {"sku": sku, "term": term, "edition": edition,
+                                   "signed_edition": edition, "sql_edition": edition, "pending_cleanup": True},
+            f"{sku} did not select the exact license edition and term")
+    probes = installed["requests"]
+    require(len(probes) == len(PRODUCTS) and {probe["sku"] for probe in probes} == {PREFIX + item for item in PRODUCTS},
+            f"{sku} did not complete all product-bound requests")
+    require(all(probe["domain"] == domain and probe["http"] == 200
+                and probe["authorized"] is (probe["sku"] == sku) for probe in probes),
+            f"{sku} did not produce exactly one conclusive positive response: {probes}")
+    wrong = consume("wrong-domain")
+    require(wrong == {"result": {"state": "denied"}, "requests": [
+        {"sku": sku, "domain": "unregistered.example.test", "http": 200, "authorized": False}]},
+        f"{sku} was not conclusively denied on the wrong domain")
+
+    (site / "install").rmdir()
+    with server(site, 0, directory / f"{suffix}.log", runtime=True) as port:
+        def public(expected):
+            status, body = request(port, "/robots.txt", domain)
+            marker = f"https://{domain}/sitemap.xml" if expected == 200 else "license authorization required"
+            require(status == expected and marker.encode() in body, f"{sku} installed HTTP expected {expected}, got {status}")
+
+        def refresh(expected):
+            report = consume("force")
+            require(report == {"result": {"state": expected, "verdict": expected}, "requests": [
+                {"sku": sku, "domain": domain, "http": 200, "authorized": expected == "valid"}]},
+                f"{sku} refresh did not consume the exact issuer verdict: {report}")
+
+        public(200)
+        require(issue("deny")["state"] == ("suspended" if term == "once" else "expired"), f"{sku} denial setup failed")
+        refresh("denied")
+        public(503)
+        require(issue("restore")["state"] == "active", f"{sku} restoration setup failed")
+        refresh("valid")
+        public(200)
+    print(f"PASS {sku}: issued, installed as {edition}/{term}, wrong host denied, blocked and restored", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cajun_checkout", type=Path)
+    args = parser.parse_args()
+    require(os.environ.get("AC_CWP_E2E") == "disposable-local-only", "Requires explicitly disposable DB services")
+    checkout = args.cajun_checkout.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="adult-cajun-e2e-") as scratch:
+        directory = Path(scratch)
+        config = prepare_issuer(checkout, directory / "cajun-private")
+        try:
+            prepared = php("cwp_e2e_issuer.php", ["init", config.parent, PREFIX + "PRO-MONTH", "pro-month.example.test"])
+            require(prepared == {"prepared": True}, "Cajun Web licensing schema did not prepare")
+            issuer_log = directory / "issuer.log"
+            with server(config.parent, ISSUER_PORT, issuer_log), pro_agent_fixture("pro"):
+                status, _ = request(ISSUER_PORT, "/api/validate.php", "127.0.0.1:18091")
+                require(status == 405, f"Expected Cajun Web's real POST-only endpoint, got {status}")
+                for index, (suffix, identity) in enumerate(PRODUCTS.items(), start=1):
+                    verify_product(index, suffix, identity, config.parent, directory)
+        finally:
+            config.unlink()
+    print("PASS all six products using the pinned Cajun Web issuer and actual Adult Core install/runtime")
+
+
+if __name__ == "__main__":
+    main()
