@@ -343,6 +343,9 @@ def main():
             status, _ = request(owner, origin, "/admin/setup", {"csrf": csrf(setup)})
             check("beta.14 additive schema applies through the authenticated CSRF boundary", status == 303)
             migrated = php("snapshot", site)
+            check("paid membership, pending draft, private media bytes and permissions survived migration",
+                  migrated["membership_content_sha256"] == after_source["membership_content_sha256"]
+                  == before["membership_content_sha256"])
             check("beta.14 adds exactly the signed m46 and m47 migrations",
                   set(migrated["migrations"]) == set(after_source["migrations"]) | {
                       "m46_public_page_seo_v1", "m47_design_image_retirement_journal_v1"
@@ -409,6 +412,7 @@ def main():
                 "schema": "adult-core-beta13-beta14-installed-http-acceptance-v1",
                 "checks": checks,
                 "check_count": len(checks),
+                "membership_content_sha256": before["membership_content_sha256"],
                 "baseline_persistence_sha256": before["persistence_sha256"],
                 "source_cutover_persistence_sha256": after_source["persistence_sha256"],
                 "post_migration_persistence_sha256": migrated["persistence_sha256"],
