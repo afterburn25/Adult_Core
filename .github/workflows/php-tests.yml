@@ -35,6 +35,8 @@ jobs:
           php-version: '8.3'
           extensions: pdo_mysql, pdo_sqlite, openssl, fileinfo, phar, zip, gd, curl
           coverage: none
+      - name: Prepare private storage from a fresh release ZIP
+        run: python3 -B tests/fresh_archive_storage.py
       - uses: ./.github/actions/setup-ci-ffmpeg
       - name: Lint all PHP files
         shell: bash
