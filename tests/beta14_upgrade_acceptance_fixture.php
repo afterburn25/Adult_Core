@@ -131,6 +131,32 @@ if ($action === 'seed') {
     $insert->execute([password_hash('strong-example-moderator-password', PASSWORD_DEFAULT)]);
     $setting = $pdo->prepare('INSERT INTO ac_settings(setting_key,setting_value) VALUES (?,?)');
     $setting->execute(['acceptance_beta13_persistence', 'preserve-this-value']);
+    $member = $pdo->prepare("INSERT INTO ac_users (email,password_hash,role,status,created_at)
+        VALUES ('member@example.test',?,'member','active',UTC_TIMESTAMP())");
+    $member->execute([password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT)]);
+    $userId = (int)$pdo->lastInsertId();
+    $pdo->exec("INSERT INTO ac_membership_tiers(name,is_active) VALUES ('Preserved private collection',1)");
+    $tier = (int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO ac_memberships(user_id,tier_id,status,starts_at,expires_at)
+        VALUES (?,?,'active',UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY))")
+        ->execute([$userId, $tier]);
+    $pdo->prepare("INSERT INTO ac_content(title,status,visibility,tier_id,review_status,created_at)
+        VALUES ('Private pending draft','draft','paid',?,'pending',UTC_TIMESTAMP())")->execute([$tier]);
+    $content = (int)$pdo->lastInsertId();
+    $directory = $root . '/storage/private-media';
+    if (is_link($root . '/storage') || is_link($directory)
+        || (!is_dir($directory) && !mkdir($directory, 0700))) {
+        throw new RuntimeException('Unsafe private media fixture directory.');
+    }
+    $key = bin2hex(random_bytes(20));
+    $path = $directory . '/' . $key . '.bin';
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true);
+    $handle = fopen($path, 'xb');
+    if (!$handle || !chmod($path, 0600) || fwrite($handle, $png) !== strlen($png) || !fclose($handle)) {
+        throw new RuntimeException('Private fixture write failed.');
+    }
+    $pdo->prepare("INSERT INTO ac_media(content_id,private_storage_key,mime_type,review_status)
+        VALUES (?,?,'image/png','pending')")->execute([$content, $key]);
     $json(['seeded' => true]);
     exit;
 }
@@ -284,8 +310,33 @@ $snapshot = static function () use ($pdo, $root): array {
         $path = $root . '/' . $relative;
         if (is_file($path) && !is_link($path)) $files[$relative] = hash_file('sha256', $path);
     }
+    // Include all persisted columns, even fields unrelated to the entitlement join.
+    $retained = [];
+    foreach (['ac_membership_tiers', 'ac_memberships', 'ac_content', 'ac_media'] as $table) {
+        $retained[$table] = $pdo->query("SELECT * FROM $table ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    }
+    $keys = $pdo->query("SELECT media.private_storage_key FROM ac_users u
+        JOIN ac_memberships m ON m.user_id=u.id
+        JOIN ac_membership_tiers t ON t.id=m.tier_id
+        JOIN ac_content c ON c.tier_id=t.id
+        JOIN ac_media media ON media.content_id=c.id
+        WHERE u.email='member@example.test' AND u.role='member' AND u.status='active'
+        AND m.status='active' AND m.starts_at<=UTC_TIMESTAMP() AND m.expires_at>UTC_TIMESTAMP()
+        AND t.is_active=1 AND c.status='draft' AND c.visibility='paid' AND c.review_status='pending'
+        AND media.review_status='pending' AND media.mime_type='image/png'")->fetchAll(PDO::FETCH_COLUMN);
+    if (count($keys) !== 1 || !preg_match('/^[a-f0-9]{40}$/D', $keys[0])) {
+        throw new RuntimeException('Member entitlement or pending content relationship changed.');
+    }
+    $media = $root . '/storage/private-media/' . $keys[0] . '.bin';
+    if (is_link($root . '/storage') || is_link(dirname($media)) || is_link($media)
+        || !is_file($media) || (fileperms($media) & 0777) !== 0600 || !filesize($media)
+        || !is_string($digest = hash_file('sha256', $media))) {
+        throw new RuntimeException('Private media is unavailable or its permissions changed.');
+    }
+    $retained['media_sha256'] = $digest;
     $record = [
         'edition' => (string)$pdo->query('SELECT edition FROM ac_installations WHERE id=1')->fetchColumn(),
+        'membership_content_sha256' => hash('sha256', json_encode($retained, JSON_THROW_ON_ERROR)),
         'users' => $users,
         'settings' => $settings,
         'migrations' => $migrations,
