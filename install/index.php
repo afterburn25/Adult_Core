@@ -6,6 +6,7 @@ declare(strict_types=1);
 use AdultCore\Capability\HostInspector;
 use AdultCore\Database\Schema;
 use AdultCore\Edition\EditionSelector;
+use AdultCore\Installer\InstallationGate;
 use AdultCore\Installer\InstallInput;
 use AdultCore\Installer\InstallRateLimiter;
 use AdultCore\Installer\InstallService;
@@ -43,6 +44,13 @@ foreach (glob($root . '/modules/*/module.json') ?: [] as $manifestPath) {
 $remote = $_SERVER['REMOTE_ADDR'] ?? '';
 $https = isset($_SERVER['HTTPS']) && in_array(strtolower((string) $_SERVER['HTTPS']), ['on', '1'], true);
 $secureRequest = InstallInput::secureRequest($_SERVER);
+// The signed source archive deliberately excludes runtime storage. Only
+// offer creation when that is the sole missing requirement on a fresh site.
+$storage = $root . '/storage';
+$canPrepareStorage = $secureRequest && $licenseTransportReady
+    && $choice['missing_lite'] === ['storage_writable']
+    && !is_link($storage) && !file_exists($storage)
+    && (new InstallationGate($root))->status() === InstallationGate::SETUP_REQUIRED;
 $errorMessage = null;
 $success = false;
 $defaultDomain = (string) (parse_url('http://' . (string) ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST) ?: '');
@@ -72,6 +80,25 @@ if (!extension_loaded('session')) {
                 $errorMessage = 'HTTPS is required to submit database and administrator credentials.';
             } elseif (!is_string($submittedToken) || !hash_equals($_SESSION['csrf'], $submittedToken)) {
                 $errorMessage = 'Installer session expired or security token invalid. Reload and try again.';
+            } elseif (array_key_exists('prepare_storage', $_POST)) {
+                // Only create a fixed, absent sibling of public/. Never follow,
+                // repair, remove or change permissions on an existing path.
+                if (!$canPrepareStorage || $_POST['prepare_storage'] !== '1'
+                    || count($_POST) !== 2 || $_FILES !== []) {
+                    $errorMessage = 'Storage preparation is unavailable. Reload the installer to review the host checks.';
+                } else {
+                    $created = @mkdir($storage, 0700);
+                    clearstatcache(true, $storage);
+                    $info = @lstat($storage);
+                    if ($created && is_array($info) && ($info['mode'] & 0170000) === 0040000
+                        && ($info['mode'] & 07777) === 0700
+                        && realpath($storage) === $storage && is_writable($storage)) {
+                        unset($_SESSION['csrf']);
+                        header('Location: /install/', true, 303);
+                        exit;
+                    }
+                    $errorMessage = 'Could not create private storage. In your hosting file manager, create storage next to public with owner-only permissions (0700).';
+                }
             } elseif ($edition === null) {
                 $errorMessage = 'The server does not meet the Lite requirements.';
             } else {
@@ -215,6 +242,15 @@ if (!extension_loaded('session')) {
                             <div class="install-step-actions"><button class="button-secondary" type="button" data-install-prev>Back</button><button class="install-button" type="submit">Validate license and install</button></div>
                             <p class="muted form-note">After success, delete the <code>install/</code> directory using File Manager or SSH. Until then, the website and admin stay safely locked.</p>
                         </fieldset>
+                    </form>
+                <?php elseif ($canPrepareStorage && session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['csrf'])): ?>
+                    <form method="post" action="/install/" class="install-form" data-prepare-storage>
+                        <input type="hidden" name="csrf" value="<?= html((string) $_SESSION['csrf']) ?>">
+                        <input type="hidden" name="prepare_storage" value="1">
+                        <h3>Prepare private storage</h3>
+                        <p>Adult Core needs a private <code>storage/</code> folder next to <code>public/</code> for installation records and protected files.</p>
+                        <button class="install-button" type="submit">Create private storage</button>
+                        <p class="muted">If your host restricts folder creation, use File Manager to create this folder with permissions 0700, then reload this page.</p>
                     </form>
                 <?php else: ?>
                     <p class="muted">Installation is disabled until server and HTTPS requirements pass.</p>
